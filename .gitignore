@@ -10,6 +10,7 @@ wandb/
 # run outputs; only the curated pilot results are tracked
 /results/*
 !/results/paper_pilot/
+!/results/final/
 /results/paper_pilot/p0/external/
 /results/paper_pilot/p1/subsets/
 /results/paper_pilot/**/*.csv
