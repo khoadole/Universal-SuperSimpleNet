@@ -12,7 +12,7 @@ import numpy as np
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
 from ussn import metrics as M                                    # noqa: E402
-from ussn.calibrate import OffsetPrior, replay_threshold         # noqa: E402
+from ussn.calibrate import ProductPrior, replay_threshold        # noqa: E402
 from ussn.scores import Scores                                   # noqa: E402
 
 RUNS = Path(os.environ.get("USSN_RUNS", "runs"))
@@ -64,17 +64,20 @@ def threshold_sources(reps, alpha, splits=200, n_cal=20, seed=0):
     return {k: np.array(v) for k, v in out.items()}
 
 
-def kshot(rep, prior_from, k, alpha, shots, draws=50, seed=1):
-    """Deploy with K normal images per product drawn from `shots` (official train normals)."""
+def kshot(rep, prior_from, k, alpha, shots, draws=50, seed=1, **kw):
+    """Deploy with k normal images per product drawn from `shots`. kw: scale, shrink."""
     ns = getattr(rep, prior_from)
-    prior = OffsetPrior.fit(ns)
-    t = replay_threshold(ns, prior, k, alpha)
+    prior = ProductPrior.fit(ns)
+    t = replay_threshold(ns, prior, k, alpha, **kw)
     rng = np.random.default_rng(seed)
     F, R = [], []
     for _ in range(draws if k else 1):
-        b = {c: prior.offset(rng.choice(shots[c], k, replace=False) if k else []) for c in rep.data}
-        F.append([(v[0] - b[c] > t).mean() for c, v in rep.data.items()])
-        R.append([(v[1] - b[c] > t).mean() for c, v in rep.data.items()])
+        f, r = [], []
+        for c, (nor, ano) in rep.data.items():
+            x = rng.choice(shots[c], k, replace=False) if k else []
+            f.append((prior.correct(nor, x, **kw) > t).mean())
+            r.append((prior.correct(ano, x, **kw) > t).mean())
+        F.append(f), R.append(r)
     return np.array(F), np.array(R)
 
 
@@ -113,7 +116,7 @@ def main():
               f"{v[:, 1].mean():.3f}    {v[:, 2].mean():.3f}         {v[:, 3].mean():.3f}")
     sh = Scores(a.shots) if a.shots else None
     for name in ("blind", "seen"):
-        pr = [OffsetPrior.fit(getattr(r, name)) for r in reps]
+        pr = [ProductPrior.fit(getattr(r, name)) for r in reps]
         print(f"prior from {name}: tau {np.mean([p.tau2 ** .5 for p in pr]):.3f} sigma {np.mean([p.sigma2 ** .5 for p in pr]):.3f}")
         for k in (0, 1, 2, 5, 10, 20):
             fr = []
