@@ -1,0 +1,7 @@
+# EXP-G: the same heads on other frozen backbones (three replicates, 16k images).
+- {name: abs}
+- {name: cal, img_balance: true, norm_var_w: 1.0}
+- {name: U0, fold: 0, img_balance: true, norm_var_w: 1.0}
+- {name: U1, fold: 1, img_balance: true, norm_var_w: 1.0}
+- {name: U2, fold: 2, img_balance: true, norm_var_w: 1.0}
+- {name: U3, fold: 3, img_balance: true, norm_var_w: 1.0}

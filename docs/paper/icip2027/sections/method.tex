@@ -7,19 +7,17 @@ comes with no label, no identity and, by default, no reference image. We want $t
 source data only, to give a false positive rate (FPR) near a target $\alpha$ on average over new
 products, and as much recall as possible.
 
-\textbf{Detector.} A frozen DINOv3 ViT-S/16 maps a $512{\times}512$ image to the tokens of two
-intermediate blocks (6 and 10), concatenated to a $768{\times}32{\times}32$ map, averaged over
+\textbf{Detector.} A frozen DINOv3 ViT~\cite{simeoni2025dinov3} maps a $512{\times}512$ image to the
+tokens of blocks 6 and 10, which are concatenated, upsampled to $64{\times}64$, averaged over
 $3{\times}3$ neighbours and scaled to constant RMS per image. A head follows
 SuperSimpleNet~\cite{rolih2024supersimplenet}: a $1{\times}1$ adaptor to 384 channels, a
-two-layer segmentation branch that gives an anomaly map $M$, and a $5{\times}5$ convolution over
-features and $M$ whose pooled output gives the image score. Instead of absolute pooled
-activations, the score layer reads differences inside the image: maximum minus mean of each
-decoder channel, and maximum and top-1\,\% mean of $M$ minus its median. Training uses the focal
-and truncated-$\ell_1$ map losses and the focal score loss of~\cite{rolih2024supersimplenet},
-balances the two image classes in the score loss, and penalises the variance of normal image
-scores in a batch and the spatial variance of $M$ on normal images. A head has 1.93\,M
-parameters. We drop the $2{\times}$ upsampling that SuperSimpleNet applies before the head; on ViT
-tokens it adds no information and makes the head four times more expensive.
+two-layer segmentation branch that gives an anomaly map, and a $5{\times}5$ convolution over
+features and map whose pooled activations give the image score in logits. We keep its map and score
+losses and change two things in the score loss, because its aim is now one scale for all products.
+Normal and defective images get equal total weight in a batch, and a term
+$\lambda\,\mathrm{Var}(\sigma(s_i))$ over the normal images of the batch, which come from many
+products, penalises different normal levels, as V-REx~\cite{krueger2021vrex} does for risks
+($\lambda=1$). A head has 1.9\,M parameters (2.2\,M on ViT-B features).
 
 \textbf{Product-blind heads.} We split $\mathcal{C}$ at random into $K$ folds and train $K$ heads
 $h_1,\dots,h_K$ at once: the backbone runs once per batch, and $h_k$ skips the images of fold $k$.
@@ -35,18 +33,23 @@ t_0=\min\Bigl\{t:\ \tfrac{1}{|\mathcal C|}\sum_{c}\widehat{\Pr}_{x\sim c}\bigl(\
 \label{eq:t0}
 \end{equation}
 
-\textbf{Few normal images.} We model normal scores as $s=\mu+b_c+\varepsilon$, with a product
-offset $b_c$ of variance $\tau^2$ and image noise of variance $\sigma^2$. All three parameters are
-moment estimates from the blind scores. Given $n$ normal images of a new product with mean score
-$\bar s$, the offset estimate is the best linear predictor
+\textbf{Few normal images.} We model the score of a normal image of product $c$ as
+$s=\mu+b_c+\varepsilon$, with a product offset $b_c$ of variance $\tau^2$ and noise of variance
+$\sigma_c^2$, where $\sigma_c^2$ is inverse-gamma distributed over products with mean $\sigma^2$. All
+parameters are moment estimates from the blind scores. Given $n$ normal images of a new product with
+mean score $\bar s$, offset and scale are shrunk towards the source products:
 \begin{equation}
-\hat b=\frac{\tau^2}{\tau^2+\sigma^2/n}\,(\bar s-\mu),
+\hat b=\frac{\tau^2}{\tau^2+\sigma^2/n}\,(\bar s-\mu),\qquad
+\hat\sigma_c^2=\mathbb{E}[\sigma_c^2\mid s_1,\dots,s_n],
 \label{eq:eb}
 \end{equation}
-and the decision is $s(x)-\hat b>t_n$. The threshold $t_n$ is again shared by all products: it
-is the quantile in~\eqref{eq:t0} after replaying the $n$-image procedure on the source products
-(20 random draws each). For $n=0$ this is the shared threshold $t_0$. The estimate of $\tau$ is
-where blind scores matter: heads that have seen the products underestimate it, and the correction
-is then too timid. No guarantee is claimed. Folds share training data, and products are not an
-i.i.d.\ sample; a distribution-free certificate at $\alpha=5\%$ would need at least 59 independent
+with $\hat\sigma_c=\sigma$ for $n\le1$. The product is inspected with
+$z(x)=\sigma\,(s(x)-\mu-\hat b)/\hat\sigma_c+\mu>t_n$. The threshold $t_n$ is again shared by all
+products: it is the quantile~\eqref{eq:t0} of $z$ after replaying the $n$-image procedure on the
+source products (20 random draws each), and $n=0$ gives $t_0$. Blind scores matter twice here:
+heads that have seen the products underestimate both the threshold and $\tau$, which makes the
+correction too timid.
+
+We claim no guarantee. Folds share training data and products are not an i.i.d.\ sample; a
+distribution-free certificate at $\alpha=5\%$ needs at least 59 independent
 categories~\cite{thai2026cress}.

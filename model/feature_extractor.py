@@ -22,6 +22,7 @@ class FeatureExtractor(nn.Module):
         fusion_upsample: bool = True,
         aux_backbone: str | None = None,
         aux_layers: list[int] | None = None,
+        timm_kwargs: dict | None = None,
     ):
         super().__init__()
         self.layers = layers
@@ -95,6 +96,7 @@ class FeatureExtractor(nn.Module):
                 pretrained=True,
                 features_only=True,
                 out_indices=tuple(layers),
+                **(timm_kwargs or {}),
             )
         else:
             # try to get model from torchvision

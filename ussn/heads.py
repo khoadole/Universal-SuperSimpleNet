@@ -55,7 +55,8 @@ class Backbone(nn.Module):
         self.key = key
         self.fx = FeatureExtractor(backbone=name, layers=list(layers), patch_size=3,
                                    image_size=(self.size, self.size), feature_norm=feature_norm,
-                                   feature_norm_scale=rms or RMS_SCALE)
+                                   feature_norm_scale=rms or RMS_SCALE,
+                                   timm_kwargs={"dynamic_img_size": True} if "dinov2" in name else None)
         self.fx._logged_stats = True
         self.fx.eval().requires_grad_(False)
         self.dim = self.fx.feature_dim[0]
