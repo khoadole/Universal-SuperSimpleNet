@@ -1,0 +1,35 @@
+\section{Introduction}
+\label{sec:intro}
+
+A factory that inspects many products wants one detector and one decision threshold, set
+once and kept when the next product arrives. Recent detectors come close on the first half:
+trained on auxiliary data, they rank defective above normal images on product categories they
+have never seen~\cite{zhou2024anomalyclip,cao2024adaclip,gao2026adaptclip,fucka2026anomalyvfm}.
+The second half is rarely tested. Most benchmarks report AUROC per category, or an F1 score at a
+threshold tuned on the test labels; a recent review calls this an oracle diagnostic and lists the
+cost of moving one threshold to a new product as an open measurement~\cite{zhang2026protocols}.
+
+We measure that cost for a supervised detector and trace it to its source. The detector is a
+small segmentation-and-score head in the style of SuperSimpleNet~\cite{rolih2024supersimplenet}
+on a frozen DINOv3 ViT-S~\cite{simeoni2025dinov3}, trained once on real defect masks of many
+products of Real-IAD Variety~\cite{zhu2026realiadvariety}. Three observations drive this paper.
+(i)~On products seen in training, one shared threshold is almost as good as one threshold per
+product; on unseen products it loses about half of the recall. Validation on held-out
+\emph{images} of seen products therefore gives no warning. (ii)~Most of the loss is one additive
+score offset per product. (iii)~The offsets are largely a property of the product: heads trained
+separately agree on them, and so does a detector that shares neither our data nor our backbone.
+
+This suggests a simple remedy. We train $K$ \emph{product-blind} heads in the same pass over the
+shared frozen backbone, each ignoring one fold of the training products. Every training product
+is then unseen for one head, so its scores show what happens on a new product. Pooled over
+products, they set one threshold that needs no target data. They also give the size of the
+offset between products, which lets a few normal images of a new product, even one, correct its
+offset by shrinkage. Our contributions are:
+\begin{itemize}\setlength\itemsep{0pt}\setlength\parskip{0pt}
+\item an analysis showing that threshold transfer fails between seen and unseen products,
+through an additive, largely detector-independent offset;
+\item U-SSN, a detector whose product-blind heads share one frozen backbone, so that
+category cross-fitting costs one training run and little inference time;
+\item source-only calibration for zero or few normal target images, tested once on
+\nTvar{} locked products and on other imaging set-ups.
+\end{itemize}

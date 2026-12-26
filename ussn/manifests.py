@@ -35,14 +35,9 @@ def get(name, root="datasets"):
         return [i for c in s["val"] + s["test"] for i in load_category(root, "variety", c, ("train",))]
     if name == "src120":
         return source_mix(root, s["train"])
-    if name == "src120_small":  # for slow external models: 60 normals and 60 defects per category
-        out = []
-        for c in s["train"]:
-            items = load_category(root, "variety", c)
-            for y in (0, 1):
-                g = [i for i in items if i["label"] == y and (not y or i["mask"])]
-                out += _rng(2027, c, y).sample(g, 60)
-        return out
+    if name == "src120_normal60":  # threshold calibration of slow external models
+        return [i for c in s["train"] for i in _rng(2027, c, 0).sample(
+            [i for i in load_category(root, "variety", c) if not i["label"]], 60)]
     if name == "rdev":           # other imaging set-up, development categories, official test list
         cats = json.loads((SPLITS / "final_v2.json").read_text())["R_dev"]
         out = []

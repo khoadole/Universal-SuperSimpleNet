@@ -1,0 +1,25 @@
+\section{Related work}
+\label{sec:related}
+
+\textbf{Detectors for unseen products.} WinCLIP~\cite{jeong2023winclip} needs no training;
+AnomalyCLIP~\cite{zhou2024anomalyclip}, AdaCLIP~\cite{cao2024adaclip} and
+AdaptCLIP~\cite{gao2026adaptclip} adapt CLIP on an auxiliary dataset with masks, and
+AnomalyVFM~\cite{fucka2026anomalyvfm} adapts vision-only backbones on synthetic defects.
+ResAD~\cite{yao2024resad} removes category differences by subtracting normal references of the
+target. SuperSimpleNet~\cite{rolih2024supersimplenet,rolih2025nolabel}, our starting point, is
+trained and tested on the same product.
+
+\textbf{One threshold for many products.} CADA~\cite{guo2024cada} and
+HierCore~\cite{heo2026hiercore} show that score distributions differ between categories and
+align them, for categories seen in training. CMRC~\cite{fang2027cmrc} applies a source-chosen
+threshold to unseen datasets and reports large losses; its validation images come from categories
+the model was trained on, the case we find misleading. CRESS~\cite{thai2026cress} splits source
+categories to certify a threshold for a few-shot detector and shows that the category, not the
+image, is the statistical unit. We rotate the split, keep every product for training, and use the
+blind scores for the offset as well as for the threshold.
+
+\textbf{Cross-fitting.} Predicting each group with a model that never saw it is the idea behind
+stacking~\cite{wolpert1992stacked}, cross-study validation~\cite{ren2025multistudycv} and
+cross-conformal prediction~\cite{vovk2015crossconformal,barber2021jackknifeplus}; hierarchical
+conformal methods treat the group as the unit~\cite{dunn2023hierarchical,lee2026hierarchical}.
+We bring the principle to supervised inspection, where a frozen backbone makes it almost free.
