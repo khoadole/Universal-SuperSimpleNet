@@ -16,7 +16,7 @@ def split120():
     return json.loads((SPLITS / "split_120_20_20.json").read_text())
 
 
-def source_mix(root, cats, n_anom=250, seed=2027):
+def source_mix(root, cats, n_anom=100, seed=2027):
     """All normal images (both official splits) and up to n_anom masked defects per category."""
     out = []
     for c in cats:
@@ -52,4 +52,56 @@ def get(name, root="datasets"):
                 g = [i for i in items if i["label"] == y]
                 out += _rng(2027, c, y).sample(g, min(200, len(g)))
         return out
+    if name.split("_")[0] in EXTERNAL:   # e.g. visa_test, visa_train (normals for K-shot)
+        src, part = name.split("_")
+        items = [i for i in EXTERNAL[src](root) if i["split"] == part]
+        if part == "train":              # 100 images per category are plenty for K <= 20
+            by = {}
+            for i in items:
+                by.setdefault(i["category"], []).append(i)
+            items = [j for c, g in sorted(by.items()) for j in _rng(2027, c).sample(g, min(100, len(g)))]
+        return items
     raise KeyError(name)
+
+
+# --- other imaging set-ups: MVTec AD, VisA, BTAD -------------------------------------------
+def _item(source, cat, kind, label, image, mask, split):
+    return {"category": f"{source}:{cat}", "anomaly_class": kind, "label": label, "image": str(image),
+            "mask": str(mask) if mask else "", "sid": Path(image).stem, "split": split,
+            "key": f"{source}:{cat}/{split}/{kind}/{Path(image).name}"}
+
+
+def mvtec(root):
+    out = []
+    for cat in sorted(p for p in (Path(root) / "mvtec").iterdir() if p.is_dir()):
+        out += [_item("mvtec", cat.name, "good", 0, i, None, "train") for i in sorted((cat / "train/good").glob("*.png"))]
+        for kind in sorted((cat / "test").iterdir()):
+            for i in sorted(kind.glob("*.png")):
+                bad = kind.name != "good"
+                m = cat / "ground_truth" / kind.name / f"{i.stem}_mask.png" if bad else None
+                out.append(_item("mvtec", cat.name, kind.name, int(bad), i, m, "test"))
+    return out
+
+
+def visa(root):
+    import csv
+    base, out = Path(root) / "external/VisA", []
+    for r in csv.DictReader(open(base / "split_csv/1cls.csv")):
+        bad = r["label"] != "normal"
+        out.append(_item("visa", r["object"], r["label"], int(bad), base / r["image"],
+                         base / r["mask"] if bad else None, r["split"]))
+    return out
+
+
+def btad(root):
+    base, out = next((Path(root) / "external/BTAD").glob("BTech*")), []
+    for cat in ("01", "02", "03"):
+        out += [_item("btad", cat, "ok", 0, i, None, "train") for i in sorted((base / cat / "train/ok").iterdir())]
+        for kind in ("ok", "ko"):
+            for i in sorted((base / cat / "test" / kind).iterdir()):
+                m = next((base / cat / "ground_truth/ko").glob(f"{i.stem}.*")) if kind == "ko" else None
+                out.append(_item("btad", cat, kind, int(kind == "ko"), i, m, "test"))
+    return out
+
+
+EXTERNAL = {"mvtec": mvtec, "visa": visa, "btad": btad}

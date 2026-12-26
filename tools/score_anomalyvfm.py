@@ -30,11 +30,12 @@ class RawDataset(torch.utils.data.Dataset):
 
     def __getitem__(self, i):
         it = self.items[i]
-        x = self.tf(Image.open(self.root / it["key"]).convert("RGB"))
+        path = it["image"] if ":" in it["category"] else self.root / it["key"]
+        x = self.tf(Image.open(path).convert("RGB"))
         lab = np.zeros((RES, RES), np.int32)
         if it["mask"]:
             m = cv2.imread(it["mask"], cv2.IMREAD_GRAYSCALE)
-            m = cv2.resize((m > 127).astype(np.uint8), (RES, RES), interpolation=cv2.INTER_NEAREST)
+            m = cv2.resize((m > (0 if ":" in it["category"] else 127)).astype(np.uint8), (RES, RES), interpolation=cv2.INTER_NEAREST)
             _, lab = cv2.connectedComponents(m, connectivity=8)
         return x, torch.from_numpy(lab.astype(np.int32)), i
 

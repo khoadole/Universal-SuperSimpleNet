@@ -106,7 +106,8 @@ class ManifestDataset(Dataset):
                 raise FileNotFoundError(it["mask"])
             if m.shape != (h, w):
                 m = cv2.resize(m, (w, h), interpolation=cv2.INTER_NEAREST)
-            mask = (m > 127).astype(np.float32)
+            # VisA stores defect ids 1..n instead of 255
+            mask = (m > (0 if ":" in it["category"] else 127)).astype(np.float32)
         out = self.tf(image=img, mask=mask)
         label = int(out["mask"].max() > 0) if self.relabel else it["label"]
         return out["image"], out["mask"], label, i
