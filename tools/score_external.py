@@ -84,6 +84,7 @@ class AnomalyCLIPModel:
         import packaging.version
         import pkg_resources
         pkg_resources.packaging = types.SimpleNamespace(version=packaging.version)
+        sys.modules.setdefault("thop", types.SimpleNamespace(profile=None))   # imported, never used
         sys.path.insert(0, repo)
         import AnomalyCLIP_lib
         from AnomalyCLIP_lib import model_load

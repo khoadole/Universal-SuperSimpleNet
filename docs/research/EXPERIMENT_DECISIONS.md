@@ -65,3 +65,14 @@ the head cost. But it loses localisation (pixel AP 0.479 -> 0.449, AUPRO 0.793 -
 not adopted for the final model; it is used for score experiments only. A cheap fix is tested in
 EXP-E: predict 2x2 sub-cells per token (`shuffle`) instead of interpolating the features. The losses
 do not change localisation (pixel AP 0.479-0.480 for every 64x64 variant). EXP-D was edited to use the absolute readout before it started.
+
+**D10 (after EXP-D seed 0, before EXP-F).** Mean change over five head types: domain randomisation SR@5
++0.024, AUROC +0.001; +8k images of 15 Real-IAD products SR@5 +0.014, AUROC +0.009 (also 50 % more
+images and steps). Neither reaches the 0.03 bar in one seed. `cal_strong` (x4 weights) loses AUROC: rejected.
+Because single-seed noise is about 0.02, the two cheapest candidates (domain randomisation, `raw+selfref`
+input) get a 2x2 test with three replicates (EXP-F). Rule: adopt a factor if its main effect on SR@5 of the
+blind ensemble and the single head, averaged, is >= 0.02 with a bootstrap interval above 0 and AUROC does
+not fall by more than 0.005. Real-IAD sources are kept for the cross-set-up question only.
+
+**D11 Few-image rule.** Shrinking the variance as well as the offset improves the rule for n >= 5 on EXP-B
+(n = 5: recall 0.431 at 4.6 % FPR against 0.410 at 4.4 %; worst product 0.15 against 0.21). Adopted.
