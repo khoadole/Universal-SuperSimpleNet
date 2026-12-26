@@ -1,12 +1,9 @@
-# EXP-D: recipe candidates and their blind heads (32x32 head grid).
+# EXP-D: absolute readout + calibration losses (winner of EXP-B), its blind heads, and variants.
 - {name: abs, grid: 32}
-- {name: cal, grid: 32, score_mode: contrast, img_balance: true, norm_var_w: 1.0, map_flat_w: 1.0}
-- {name: rs_cal, grid: 32, input: raw+selfref, score_mode: contrast, img_balance: true, norm_var_w: 1.0, map_flat_w: 1.0}
-- {name: C0, fold: 0, grid: 32, score_mode: contrast, img_balance: true, norm_var_w: 1.0, map_flat_w: 1.0}
-- {name: C1, fold: 1, grid: 32, score_mode: contrast, img_balance: true, norm_var_w: 1.0, map_flat_w: 1.0}
-- {name: C2, fold: 2, grid: 32, score_mode: contrast, img_balance: true, norm_var_w: 1.0, map_flat_w: 1.0}
-- {name: C3, fold: 3, grid: 32, score_mode: contrast, img_balance: true, norm_var_w: 1.0, map_flat_w: 1.0}
-- {name: R0, fold: 0, grid: 32, input: raw+selfref, score_mode: contrast, img_balance: true, norm_var_w: 1.0, map_flat_w: 1.0}
-- {name: R1, fold: 1, grid: 32, input: raw+selfref, score_mode: contrast, img_balance: true, norm_var_w: 1.0, map_flat_w: 1.0}
-- {name: R2, fold: 2, grid: 32, input: raw+selfref, score_mode: contrast, img_balance: true, norm_var_w: 1.0, map_flat_w: 1.0}
-- {name: R3, fold: 3, grid: 32, input: raw+selfref, score_mode: contrast, img_balance: true, norm_var_w: 1.0, map_flat_w: 1.0}
+- {name: cal, grid: 32, img_balance: true, norm_var_w: 1.0, map_flat_w: 1.0}
+- {name: rs_cal, grid: 32, input: raw+selfref, img_balance: true, norm_var_w: 1.0, map_flat_w: 1.0}
+- {name: cal_strong, grid: 32, img_balance: true, norm_var_w: 4.0, map_flat_w: 4.0}
+- {name: C0, fold: 0, grid: 32, img_balance: true, norm_var_w: 1.0, map_flat_w: 1.0}
+- {name: C1, fold: 1, grid: 32, img_balance: true, norm_var_w: 1.0, map_flat_w: 1.0}
+- {name: C2, fold: 2, grid: 32, img_balance: true, norm_var_w: 1.0, map_flat_w: 1.0}
+- {name: C3, fold: 3, grid: 32, img_balance: true, norm_var_w: 1.0, map_flat_w: 1.0}

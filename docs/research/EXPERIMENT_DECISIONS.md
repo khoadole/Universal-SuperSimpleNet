@@ -54,3 +54,11 @@ instead of rotation, target-only thresholds from K images, AnomalyVFM with the s
 **D8 EXP-D (screening, seed 0).** Can the detector itself be made more comparable across products?
 Candidates: domain randomisation, ViT-B, +8k images of 15 Real-IAD products. Keep one if SR@5 averaged
 over the full-data and fold-ensemble variants rises by >= 0.03 over the base run.
+
+**D9 (after EXP-B, three replicates).** SR@5 relative to `B0_abs` (0.286), 40 products:
+contrast + losses (CAL2) +0.037 [+0.009, +0.056], AUROC -0.013; contrast only +0.019 [-0.001, +0.043],
+AUROC -0.011; **absolute readout + losses +0.040 [+0.010, +0.064], AUROC -0.003 [-0.009, +0.003]**,
+all replicates positive; hybrid +0.002. So D3(a) was wrong: the losses give the gain and the contrast
+readout costs ranking. `B3_abs_cal` passes the adoption rule and replaces CAL2 as recipe and as the
+strongest baseline. D3(b): the 32x32 grid changes SR@5 by +0.000 and AUROC by -0.004 at a quarter of
+the head cost; used from now on. EXP-D was edited to use the absolute readout before it started.

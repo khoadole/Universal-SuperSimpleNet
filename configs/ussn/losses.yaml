@@ -1,0 +1,9 @@
+# EXP-E: which calibration term matters (absolute readout, 32x32 grid, identical batches).
+- {name: none, grid: 32}
+- {name: bal, grid: 32, img_balance: true}
+- {name: var, grid: 32, norm_var_w: 1.0}
+- {name: flat, grid: 32, map_flat_w: 1.0}
+- {name: bal_var, grid: 32, img_balance: true, norm_var_w: 1.0}
+- {name: bal_flat, grid: 32, img_balance: true, map_flat_w: 1.0}
+- {name: var_flat, grid: 32, norm_var_w: 1.0, map_flat_w: 1.0}
+- {name: all, grid: 32, img_balance: true, norm_var_w: 1.0, map_flat_w: 1.0}
