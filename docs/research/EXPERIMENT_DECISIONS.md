@@ -81,3 +81,10 @@ not fall by more than 0.005. Real-IAD sources are kept for the cross-set-up ques
 over five head types, more than any head-side change. The number of trained parameters hardly changes.
 The final study therefore reports two sizes, U-SSN-S and U-SSN-B, with the same heads and recipe. This
 also bounds the head-side story: better frozen features make unseen products more comparable.
+
+**D13 (after EXP-E, three replicates, 2x2x2 over the calibration terms).** SR@5 gain over the plain objective:
+balance + variance +0.032 [+0.013, +0.045] at AUROC -0.001; all three terms +0.032 [+0.017, +0.046] at
+AUROC -0.000. Variance alone gives +0.019 and costs 0.011 AUROC; balance alone +0.009; the map-flatness term adds
+nothing (balance + flatness +0.004). The final recipe is absolute readout + class-balanced score loss +
+batch variance of normal scores. The sub-cell head recovers a third of the localisation lost by the
+32x32 grid (pixel AP 0.449 -> 0.461, 64x64: 0.479), not enough; the final models use the 64x64 grid.
