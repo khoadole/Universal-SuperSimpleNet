@@ -1,0 +1,94 @@
+# P1 (audit 2026-08-28): E7 kien truc (ViT-S/16 [6,10] @512, global RMS) tren Variety-120.
+# Chi doi backbone/res/norm so voi variety_e13_val.yaml; data, head, optim, sampler, epochs, seed giu nguyen.
+# Real-IAD Variety — E13 kien truc, train 120 category, chon epoch tren VAL 20.
+# TEST 20 category KHONG duoc dung o day. Chay test dung MOT LAN voi config rieng.
+#
+# Khac E13 Real-IAD 30: realiad_root, json_dir, split_file, bo cap normal, scale do lai.
+# Data: datasets/realiad_variety/realiad_variety_512 (preprocess tu NAS, xem prepare_variety.py)
+
+setup_name: variety_e7_val
+realiad_root: realiad_variety
+realiad_resolution: realiad_variety_512
+realiad_json_dir: realiad_variety_jsons
+split_file: splits/split_120_20_20.json
+split_holdout: val
+
+datasets_folder: ./datasets
+results_save_path: ./results
+
+# --- backbone: identical to B0 ---
+backbone: timm:vit_small_patch16_dinov3.lvd1689m
+layers: [6, 10]
+patch_size: 3
+
+# --- THE ONE CHANGED KEY vs B3 ---
+# 768 -> 384 rank-reducing adaptor. Chosen over GroupNorm and InstanceNorm because
+# the product-ID linear probe stayed at EXACTLY 1.0000 in B0/B1/B2/B3 -- including
+# on RMS-normalised features. A full-rank 768->768 linear map cannot reduce linear
+# decodability by construction; a rank-384 map is the first change in the sequence
+# that can. 384 rather than 256 to avoid destroying thin-defect information.
+# Requires adapt_cls_feat=true (inherited from B3) so the bottleneck constrains the
+# image path too -- otherwise the decoder would read raw 768-ch features and skip it.
+adapt_dim: 384
+image_size: [512, 512]
+
+# --- no reference: identical to B0 ---
+use_residual: false
+n_references: 8              # ignored; kept so the split is byte-identical to B0
+
+# --- THE ONE CHANGED KEY ---
+sampler: mixed               # inherited from B1, unchanged
+
+# --- THE ONE CHANGED KEY vs B1 ---
+feature_norm: rms          # tat RMS toan cuc (E6/E7 cho thay trung tinh; bo de khong phai do lai scale)
+
+
+# --- real defects, no Perlin: identical to B0 ---
+noise: false
+no_anomaly: empty
+bad: true
+overlap: true
+adapt_cls_feat: true         # <-- THE ONE CHANGED KEY vs B2.
+                             # false routes the image-level decoder around the
+                             # adaptor: dec_head reads RAW frozen DINOv3 features
+                             # while only the seg head reads the adapted ones. With
+                             # stop_grad=true the map and its pools are detached, so
+                             # the image branch also sends ZERO gradient into the
+                             # adaptor -- it is effectively a separate classifier on
+                             # raw product-identity-carrying features.
+                             # true makes BOTH heads consume the adapted (and, with
+                             # feature_norm=rms, normalised) representation.
+                             # Shapes are unchanged: features and adapted are both
+                             # (B,768,64,64), so dec_head.in_channels stays 769.
+                             # noise=false, so this flag has EXACTLY ONE effect here.
+                             # NOTE: tools/eval_fewshot.py was fixed to honour this
+                             # flag; it previously hardcoded cls_features=raw.
+
+# --- split: identical to B0 ---
+holdout_categories: null     # lay tu split_file
+train_categories: null
+defect_classes: null
+max_normal_per_category: null   # Variety chi co 250 OK/cat — cap 800 vo nghia
+per_view: false
+
+# --- data: identical to B0 ---
+batch: 16
+num_workers: 8
+
+# --- optim: identical to B0 ---
+epochs: 4
+seed: 42
+seg_lr: 0.0002
+dec_lr: 0.0002
+adapt_lr: 0.0001
+gamma: 0.4
+stop_grad: true
+clip_grad: false
+eval_step_size: 999          # eval rieng bang tools/eval_fewshot.py tren val sau moi epoch
+
+layer_norm: none
+
+feature_norm_scale: 5.4527
+
+save_every_epoch: true       # checkpoint moi epoch -> chon epoch tren val
+

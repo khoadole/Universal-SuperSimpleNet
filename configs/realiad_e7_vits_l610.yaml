@@ -1,0 +1,92 @@
+# E7 — doi bo layer ViT: [8,11] -> [6,10].  DUNG MOT bien so voi E1.
+#
+# Vi sao: [8,11] chua block CUOI. Ca SubspaceAD (block 7-8, cung backbone
+# dinov3-vits16) lan DPDiff-AD (block 6-11, DINOv2-B) deu TRANH block cuoi, vi
+# trong ho DINO block cuoi dac thu-nhiem-vu nhat va kem chinh xac khong gian nhat
+# — ma chinh xac khong gian la thu vet xuoc can.
+#
+# rms tung block ViT-S @512 (do tren anh Real-IAD that):
+#   0:1.02 1:0.71 2:0.77 3:0.95 4:1.15 5:1.48 6:1.79 7:2.56 8:3.12 9:4.91 10:8.26 11:28.86
+#
+# Voi feature_norm (toan cuc), tang sau van ap dao: [6,10] -> block 10 chiem ~95%.
+# Nen phep thu nay thuc chat do: "block 10 hay block 11 lam tang CHU DAO tot hon".
+# Do la dung cau hoi goc. layer_norm (E6) da duoc do rieng va cho ket qua trung tinh,
+# nen KHONG gop vao day de tranh 2 bien.
+#
+# feature_norm_scale PHAI do lai — [6,10] co thang khac han [8,11] (16.97).
+
+setup_name: ssn_e7_vits_l610
+wandb_project: ssn
+
+datasets_folder: ./datasets
+results_save_path: ./results
+
+# --- backbone: identical to B0 ---
+backbone: timm:vit_small_patch16_dinov3.lvd1689m
+layers: [6, 10]             # <- DOI DUY NHAT vs E1 ([8,11])
+patch_size: 3
+
+# --- THE ONE CHANGED KEY vs B3 ---
+# 768 -> 384 rank-reducing adaptor. Chosen over GroupNorm and InstanceNorm because
+# the product-ID linear probe stayed at EXACTLY 1.0000 in B0/B1/B2/B3 -- including
+# on RMS-normalised features. A full-rank 768->768 linear map cannot reduce linear
+# decodability by construction; a rank-384 map is the first change in the sequence
+# that can. 384 rather than 256 to avoid destroying thin-defect information.
+# Requires adapt_cls_feat=true (inherited from B3) so the bottleneck constrains the
+# image path too -- otherwise the decoder would read raw 768-ch features and skip it.
+adapt_dim: 384
+image_size: [512, 512]
+
+# --- no reference: identical to B0 ---
+use_residual: false
+n_references: 8              # ignored; kept so the split is byte-identical to B0
+
+# --- THE ONE CHANGED KEY ---
+sampler: mixed               # inherited from B1, unchanged
+
+# --- THE ONE CHANGED KEY vs B1 ---
+feature_norm: rms
+feature_norm_scale: 5.6093
+
+# --- real defects, no Perlin: identical to B0 ---
+noise: false
+no_anomaly: empty
+bad: true
+overlap: true
+adapt_cls_feat: true         # <-- THE ONE CHANGED KEY vs B2.
+                             # false routes the image-level decoder around the
+                             # adaptor: dec_head reads RAW frozen DINOv3 features
+                             # while only the seg head reads the adapted ones. With
+                             # stop_grad=true the map and its pools are detached, so
+                             # the image branch also sends ZERO gradient into the
+                             # adaptor -- it is effectively a separate classifier on
+                             # raw product-identity-carrying features.
+                             # true makes BOTH heads consume the adapted (and, with
+                             # feature_norm=rms, normalised) representation.
+                             # Shapes are unchanged: features and adapted are both
+                             # (B,768,64,64), so dec_head.in_channels stays 769.
+                             # noise=false, so this flag has EXACTLY ONE effect here.
+                             # NOTE: tools/eval_fewshot.py was fixed to honour this
+                             # flag; it previously hardcoded cls_features=raw.
+
+# --- split: identical to B0 ---
+holdout_categories: null     # [woodstick, pcb, tape, porcelain_doll, phone_battery]
+train_categories: null
+defect_classes: null
+max_normal_per_category: 800
+per_view: false
+
+# --- data: identical to B0 ---
+batch: 16
+num_workers: 8
+
+# --- optim: identical to B0 ---
+epochs: 4
+seed: 42
+seg_lr: 0.0002
+dec_lr: 0.0002
+adapt_lr: 0.0001
+gamma: 0.4
+stop_grad: true
+clip_grad: false
+eval_step_size: 999

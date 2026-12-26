@@ -1,0 +1,19 @@
+datasets
+.venv/
+__pycache__/
+*.pyc
+*.pt
+*.pth
+*.ckpt
+wandb/
+
+# run outputs; only the curated pilot results are tracked
+/results/*
+!/results/paper_pilot/
+/results/paper_pilot/p0/external/
+/results/paper_pilot/p1/subsets/
+/results/paper_pilot/**/*.csv
+!/results/paper_pilot/per_category.csv
+!/results/paper_pilot/summary.csv
+/logs/*
+!/logs/paper_*.log
