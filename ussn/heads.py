@@ -27,6 +27,8 @@ class HeadSpec:
     fold: int = -1                 # >=0: never trains on source categories of this fold
     grid: int = 64                 # head grid: 64 (x2 upsampled tokens, as SSN) or 32
     adapt_dim: int = 384
+    input: str = "raw"             # '+'-joined blocks of: raw center inorm selfref proto
+    mixstyle: float = 0.0          # probability of mixing feature statistics between images
     extra: dict = field(default_factory=dict)
 
 
@@ -58,17 +60,73 @@ class Backbone(nn.Module):
         return out
 
 
+@torch.no_grad()
+def self_reference(f, k=16, radius=2, grid=32):
+    """Mean of the k most similar patches elsewhere in the same image, for every patch.
+
+    Similarity is the cosine on a `grid` x `grid` token map; patches closer than `radius`
+    cells are excluded, because neighbours always match. No other image is involved."""
+    b, c, g, _ = f.shape
+    x = F.interpolate(f, size=(grid, grid), mode="bilinear", align_corners=True) if g != grid else f
+    v = x.flatten(2).transpose(1, 2)                                  # B, N, C
+    n = F.normalize(v - v.mean(1, keepdim=True), dim=-1).half()       # centred cosine
+    sim = torch.bmm(n, n.transpose(1, 2)).float()
+    yx = torch.stack(torch.meshgrid(torch.arange(grid), torch.arange(grid), indexing="ij"), -1).reshape(-1, 2)
+    near = (torch.cdist(yx.float(), yx.float()) <= radius).to(f.device)
+    top = sim.masked_fill(near[None], -2).topk(k, -1)
+    idx = top.indices.reshape(b, -1, 1).expand(-1, -1, c)
+    r = torch.gather(v, 1, idx).reshape(b, grid * grid, k, c).mean(2)
+    r = r.transpose(1, 2).reshape(b, c, grid, grid)
+    return F.interpolate(r, size=(g, g), mode="bilinear", align_corners=True) if g != grid else r
+
+
+def head_input(f, kind, cache=None):
+    """Assemble the head input from frozen features f (B, C, g, g); all blocks are label-free
+    functions of the single image."""
+    cache = {} if cache is None else cache
+    out = []
+    for block in kind.split("+"):
+        key = (block, f.shape[-1])
+        if key not in cache:
+            if block == "raw":
+                v = f
+            elif block == "center":      # remove the image-level feature offset
+                v = f - f.mean((2, 3), keepdim=True)
+            elif block == "inorm":       # remove offset and per-channel scale
+                v = (f - f.mean((2, 3), keepdim=True)) / (f.std((2, 3), keepdim=True) + 0.1)
+                v = v * f.std()
+            elif block == "selfref":     # residual to similar patches of the same image
+                v = f - self_reference(f)
+            else:
+                raise ValueError(block)
+            cache[key] = v
+        out.append(cache[key])
+    return out[0] if len(out) == 1 else torch.cat(out, 1)
+
+
+def mix_style(f, p):
+    """MixStyle (Zhou et al., ICLR 2021) on the frozen features of a training batch."""
+    if torch.rand(()) > p:
+        return f
+    mu, sd = f.mean((2, 3), keepdim=True), f.std((2, 3), keepdim=True) + 1e-6
+    lam = torch.distributions.Beta(0.1, 0.1).sample((len(f), 1, 1, 1)).to(f.device)
+    perm = torch.randperm(len(f), device=f.device)
+    return (f - mu) / sd * (lam * sd + (1 - lam) * sd[perm]) + lam * mu + (1 - lam) * mu[perm]
+
+
 class Head(nn.Module):
     def __init__(self, spec: HeadSpec, in_dim):
         super().__init__()
         self.spec = spec
-        self.adaptor = FeatureAdaptor(projection_dim=in_dim, out_dim=spec.adapt_dim)
+        self.adaptor = FeatureAdaptor(projection_dim=in_dim * len(spec.input.split("+")), out_dim=spec.adapt_dim)
         self.disc = Discriminator(projection_dim=spec.adapt_dim, hidden_dim=1024,
                                   feature_w=spec.grid, feature_h=spec.grid,
                                   config={"score_mode": spec.score_mode, "stop_grad": True})
 
-    def forward(self, feats):
-        a = self.adaptor(feats)
+    def forward(self, feats, cache=None):
+        if self.training and self.spec.mixstyle:
+            feats, cache = mix_style(feats, self.spec.mixstyle), None
+        a = self.adaptor(head_input(feats, self.spec.input, cache))
         return self.disc(seg_features=a, cls_features=a)
 
     def param_groups(self, lr_scale=1.0):

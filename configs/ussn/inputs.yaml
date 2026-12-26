@@ -1,0 +1,11 @@
+# EXP-C: does removing the product-level part of the features remove the score offset?
+- {name: raw, grid: 32}
+- {name: center, grid: 32, input: center}
+- {name: inorm, grid: 32, input: inorm}
+- {name: selfref, grid: 32, input: selfref}
+- {name: raw_selfref, grid: 32, input: raw+selfref}
+- {name: center_selfref, grid: 32, input: center+selfref}
+- {name: mixstyle, grid: 32, mixstyle: 0.5}
+- {name: center_cal, grid: 32, input: center, score_mode: contrast, img_balance: true, norm_var_w: 1.0, map_flat_w: 1.0}
+- {name: selfref_cal, grid: 32, input: selfref, score_mode: contrast, img_balance: true, norm_var_w: 1.0, map_flat_w: 1.0}
+- {name: censelfref_cal, grid: 32, input: center+selfref, score_mode: contrast, img_balance: true, norm_var_w: 1.0, map_flat_w: 1.0}

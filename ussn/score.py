@@ -137,9 +137,10 @@ def main():
             f = bb(x, grids)
             feat[idx] = f[grids[0]].mean((2, 3)).half().cpu().numpy()
             cat = [cid[items[i]["category"]] for i in idx]
+            cache = {g: {} for g in grids}
             for j, h in enumerate(heads):
                 with torch.autocast("cuda", dtype=torch.float16):
-                    m, s = h(f[h.spec.grid])
+                    m, s = h(f[h.spec.grid], cache[h.spec.grid])
                 logit[idx, j] = s.float().cpu().numpy()
                 stats[idx, j] = map_stats(m).cpu().numpy()
                 if j in acc:
