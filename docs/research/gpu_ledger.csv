@@ -22,3 +22,4 @@ finished,run,kind,hours
 2026-12-26 20:39:55,EXP-E-s1,train,0.1824
 2026-12-26 20:51:11,EXP-E-s2,train,0.1819
 2026-12-26 21:02:56,score:EXP-E_dev40,eval,0.1906
+2026-12-26 21:17:54,EXP-F-base-s0,train,0.2465
