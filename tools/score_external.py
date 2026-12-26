@@ -34,7 +34,8 @@ class RawDataset(torch.utils.data.Dataset):
 
     def __getitem__(self, i):
         it = self.items[i]
-        path = it["image"] if ":" in it["category"] else self.root / it["key"]
+        raw = self.root / it["key"]              # Variety only; other sets are used as distributed
+        path = raw if ":" not in it["category"] and raw.exists() else it["image"]
         x = self.tf(Image.open(path).convert("RGB"))
         lab = np.zeros((RES, RES), np.int32)
         if it["mask"]:
