@@ -1,0 +1,158 @@
+"""Score one manifest with any number of trained heads in a single backbone pass.
+
+    python -m ussn.score --manifest dev40 --out <file.npz> --ckpt run1 run2 [--pixel B0_abs ...]
+
+Saves raw image logits, order statistics of every head's anomaly map (logits) and the mean
+frozen feature of the image. Pixel metrics are accumulated per category with 4096-bin
+histograms over the logit axis at 256x256, following the map post-processing of SSN.
+"""
+import argparse
+import json
+import math
+import os
+import time
+from pathlib import Path
+
+import cv2
+import numpy as np
+import torch
+import torch.nn.functional as F
+from torchvision.transforms import GaussianBlur
+
+from ussn import manifests
+from ussn.data import ManifestDataset
+from ussn.gpu import log_gpu
+from ussn.heads import Backbone, load_heads
+
+RUNS = Path(os.environ.get("USSN_RUNS", "runs"))
+STATS = ["max", "top4", "top16", "top64", "q90", "median", "mean", "std"]
+BINS, LIM, RES, FPR_LIMIT = 4096, 12.0, 256, 0.3
+
+
+class ScoreDataset(ManifestDataset):
+    """Adds the 256x256 connected-component map that AUPRO needs."""
+
+    def __getitem__(self, i):
+        x, m, y, idx = super().__getitem__(i)
+        small = cv2.resize(m.numpy().astype(np.uint8), (RES, RES), interpolation=cv2.INTER_NEAREST)
+        _, lab = cv2.connectedComponents(small, connectivity=8)
+        return x, torch.from_numpy(lab.astype(np.int32)), y, idx
+
+
+def map_stats(m):
+    """Order statistics of a (B, 1, g, g) logit map; top-k counts refer to a 32x32 grid."""
+    f = m.flatten(1).float()
+    r = max(1, f.shape[1] // 1024)
+    v = f.sort(1, descending=True).values
+    return torch.stack([v[:, 0], v[:, :4 * r].mean(1), v[:, :16 * r].mean(1), v[:, :64 * r].mean(1),
+                        v[:, int(0.1 * f.shape[1])], v[:, f.shape[1] // 2], f.mean(1), f.std(1)], 1)
+
+
+class PixelAcc:
+    """Per-category pixel AUROC, AP and AUPRO@0.3 from histograms."""
+
+    def __init__(self, n_cat, device):
+        self.neg = torch.zeros(n_cat, BINS, dtype=torch.float64, device=device)
+        self.pos = torch.zeros_like(self.neg)
+        self.pro = torch.zeros_like(self.neg)   # sum over regions of area-normalised histograms
+        self.n_reg = torch.zeros(n_cat, dtype=torch.float64, device=device)
+        self.blur = GaussianBlur(2 * math.ceil(12) + 1, sigma=4)
+
+    def add(self, amap, lab, cat):
+        up = self.blur(F.interpolate(amap.float(), size=(512, 512), mode="bilinear"))
+        p = F.interpolate(torch.sigmoid(up), size=(RES, RES), mode="bilinear").clamp(1e-7, 1 - 1e-7)
+        q = ((torch.logit(p).clamp(-LIM, LIM) + LIM) / (2 * LIM) * (BINS - 1)).round().long().flatten(1)
+        lab = lab.flatten(1)
+        for i in range(q.shape[0]):
+            c, fg = cat[i], lab[i] > 0
+            self.neg[c] += torch.bincount(q[i][~fg], minlength=BINS)
+            if fg.any():
+                self.pos[c] += torch.bincount(q[i][fg], minlength=BINS)
+                area = torch.bincount(lab[i]).double()
+                self.pro[c] += torch.bincount(q[i][fg], weights=1 / area[lab[i][fg].long()], minlength=BINS)
+                self.n_reg[c] += len(area) - 1
+
+    def result(self):
+        out = []
+        for n, p, r, k in zip(*(t.cpu().numpy() for t in (self.neg, self.pos, self.pro, self.n_reg))):
+            if p.sum() == 0:
+                out.append((np.nan,) * 3)
+                continue
+            fp, tp, pr = (np.cumsum(v[::-1]) for v in (n, p, r))
+            fpr, tpr, pro = (np.r_[0, v] for v in (fp / fp[-1], tp / tp[-1], pr / k))
+            auroc = np.trapezoid(tpr, fpr)
+            prec = tp / np.maximum(tp + fp, 1)
+            ap = np.sum(np.diff(tpr) * prec)
+            end = np.interp(FPR_LIMIT, fpr, pro)
+            s = fpr < FPR_LIMIT
+            out.append((auroc, ap, np.trapezoid(np.r_[pro[s], end], np.r_[fpr[s], FPR_LIMIT]) / FPR_LIMIT))
+        return np.array(out)
+
+
+@torch.no_grad()
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--manifest", required=True)
+    ap.add_argument("--data", default="datasets")
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--ckpt", nargs="+", required=True, help="run ids under $USSN_RUNS")
+    ap.add_argument("--names", nargs="*", default=None)
+    ap.add_argument("--pixel", nargs="*", default=[])
+    ap.add_argument("--batch", type=int, default=32)
+    ap.add_argument("--workers", type=int, default=20)
+    ap.add_argument("--limit", type=int, default=0)
+    a = ap.parse_args()
+    out = Path(a.out)
+    if out.exists():
+        raise SystemExit(f"{out} exists")
+    out.parent.mkdir(parents=True, exist_ok=True)
+
+    items = manifests.get(a.manifest, a.data)
+    if a.limit:
+        items = items[:: max(1, len(items) // a.limit)][:a.limit]
+    cats = sorted({i["category"] for i in items})
+    cid = {c: n for n, c in enumerate(cats)}
+    t0 = time.time()
+    bb = Backbone().cuda()
+    heads, names = [], []
+    for run in a.ckpt:
+        hs, _ = load_heads(RUNS / run / "heads.pt", bb.dim, names=a.names)
+        heads += hs
+        names += [f"{run}/{h.spec.name}" for h in hs]
+    grids = sorted({h.spec.grid for h in heads})
+    n = len(items)
+    logit = np.zeros((n, len(heads)), np.float32)
+    stats = np.zeros((n, len(heads), len(STATS)), np.float32)
+    feat = np.zeros((n, bb.dim), np.float16)
+    acc = {j: PixelAcc(len(cats), "cuda") for j, h in enumerate(heads) if h.spec.name in a.pixel}
+    dl = torch.utils.data.DataLoader(ScoreDataset(items, train=False), a.batch, num_workers=a.workers,
+                                     pin_memory=True, prefetch_factor=4)
+    try:
+        for b, (x, lab, y, idx) in enumerate(dl):
+            x, lab, idx = x.cuda(non_blocking=True), lab.cuda(non_blocking=True), idx.numpy()
+            f = bb(x, grids)
+            feat[idx] = f[grids[0]].mean((2, 3)).half().cpu().numpy()
+            cat = [cid[items[i]["category"]] for i in idx]
+            for j, h in enumerate(heads):
+                with torch.autocast("cuda", dtype=torch.float16):
+                    m, s = h(f[h.spec.grid])
+                logit[idx, j] = s.float().cpu().numpy()
+                stats[idx, j] = map_stats(m).cpu().numpy()
+                if j in acc:
+                    acc[j].add(m, lab, cat)
+            if b % 200 == 0:
+                print(f"{b}/{len(dl)} {time.time() - t0:.0f}s", flush=True)
+        pixel = {names[j]: v.result().tolist() for j, v in acc.items()}
+        np.savez(out, logit=logit, stats=stats, feat=feat, names=np.array(names), stat_names=np.array(STATS),
+                 key=np.array([i["key"] for i in items]), category=np.array([i["category"] for i in items]),
+                 label=np.array([i["label"] for i in items], np.int8), sid=np.array([i["sid"] for i in items]),
+                 anomaly_class=np.array([i["anomaly_class"] for i in items]),
+                 split=np.array([i["split"] for i in items]), pixel_categories=np.array(cats),
+                 pixel=json.dumps(pixel))
+        print("saved", out, n, "images", len(heads), "heads", round(time.time() - t0), "s")
+    finally:
+        log_gpu(f"score:{out.stem}", "eval", time.time() - t0)
+
+
+if __name__ == "__main__":
+    main()

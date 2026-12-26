@@ -1,0 +1,82 @@
+# Evaluation protocol V2 (shared-threshold setting)
+
+Written 2026-12-26, before any V2 score file existed. It governs all experiments from EXP-B
+on and supersedes the metric, gate and roadmap sections of the 2026-11-13 documents. The
+category roles of the 2026-11-13 review are kept. Changes after this date are listed at the end.
+
+## Setting
+
+One checkpoint, one threshold, no target reference image, no target fine-tuning and no
+product identity at inference. Main scope: products not seen in training, imaged on a set-up
+that is represented in training (Real-IAD Variety). Other set-ups are secondary.
+
+## Category roles
+
+| Role | Development | Final |
+|---|---|---|
+| Training (source) | 120 Variety categories (`split_120_20_20.json`, train) | 92 (`final_v2.json`, source) |
+| Held-out calibration | 20 of the 40 development categories, normals only | 20 (`calibration`, the old TEST-20) |
+| Evaluation | 40 development categories (old val-20 + TEST-20), official test list | 48 (`T_var`), official test list |
+| Other set-up (secondary) | Real-IAD `R_dev` | Real-IAD `R_test`; MVTec AD as a disclosed development benchmark; VisA if obtained |
+
+Exposure to be stated in the paper: the 40 development categories were scored many times;
+T_var was never scored but its images were training data in earlier exploratory models; R_test
+categories were held out once in early runs of another model. Final models never train on
+T_var, calibration or R_test images. Images of one category never cross roles, so views of
+one specimen cannot either. Unmasked anomalous images are excluded from training.
+
+T_var and R_test are scored once, after the tag `protocol-v2-frozen-method`.
+
+## Metrics (`ussn/metrics.py`, unit-tested)
+
+Categories have equal weight. A sample is anomalous if score > threshold. Quantiles take the
+smallest observed value whose weighted normal mass reaches 1 - alpha (no interpolation; ties
+stay together, so FPR never exceeds alpha on the calibration data). Scores are never
+normalised with evaluation-category statistics.
+
+* **SR@a (primary, method selection).** Macro recall when the single threshold gives macro
+  FPR = a on the evaluated categories. Every method is compared at the same realised false
+  alarm rate, so a method cannot win by raising more alarms. This is a ranking-type quantity
+  over all products, not a deployable operating point. Reported at a = 1, 5, 10 %; 5 % is primary.
+* **Deployable operating point.** A threshold frozen on categories that are not evaluated;
+  realised macro FPR and recall are always reported together, with median, P90 and worst
+  category FPR and the share of categories above 10 % FPR.
+  Threshold sources: (i) held-out categories' normals; (ii) source categories scored by heads
+  that never trained on them (out-of-fold). In development, (i) uses the two fixed directions
+  val-20 -> TEST-20 and back, plus 200 seeded 20/20 splits as a sensitivity analysis; repeated
+  splits are not independent samples.
+* **References, never mixed with the above.** Few-shot: per-category threshold from 20 normal
+  images of the target. Oracle: per-category threshold from its test normals.
+* Macro image AUROC, category-balanced pooled AUROC, image AP, pixel AUROC, pixel AP, AUPRO
+  (FPR <= 0.3), parameters, latency, memory.
+
+## Statistics
+
+Replicates are training seeds 0-2 with their own 16k-image lists. Heads of one run share every
+batch, so within-run comparisons are paired. Uncertainty: category bootstrap (2,000 draws),
+threshold re-estimated in every draw, metric averaged over replicates; the seed spread is
+reported separately. The number of tried variants is kept in EXPERIMENT_LEDGER.csv.
+
+## Adoption rule for a method (fixed before results)
+
+Against the strongest controlled baseline trained on the same batches:
+1. SR@5 improves by >= 0.03, with the 95 % bootstrap interval above 0;
+2. same sign in all three replicates;
+3. macro AUROC loss <= 0.005, or the change is reported as a trade-off, not an improvement;
+4. SR@1 and SR@10 do not get worse; P90 category FPR at SR@5 does not grow by more than 0.02;
+5. pixel AP loss <= 0.01.
+
+Screening with one seed may only discard candidates.
+
+## Confirmatory tests on T_var (Holm over two)
+
+* C1: SR@5 of the selected method minus the matched baseline > 0.
+* C2: |realised macro FPR - 5 %| is smaller with the proposed threshold source than with the
+  20 held-out calibration categories.
+
+No guarantee on the false alarm rate of a new product is claimed: categories are not an i.i.d.
+sample, and a certificate would need at least 59 of them at 5 % (arXiv 2610.00236).
+
+## Changes
+
+(none)
