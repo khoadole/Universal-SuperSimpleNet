@@ -10,6 +10,7 @@ import argparse
 import json
 import math
 import os
+import re
 import time
 from pathlib import Path
 
@@ -105,6 +106,7 @@ def main():
     ap.add_argument("--ckpt", nargs="+", required=True, help="run ids under $USSN_RUNS")
     ap.add_argument("--names", nargs="*", default=None)
     ap.add_argument("--pixel", nargs="*", default=[])
+    ap.add_argument("--pixel-mean", nargs="*", default=[], help="head prefixes; pixel metrics of the mean map of <prefix>0..K-1")
     ap.add_argument("--batch", type=int, default=32)
     ap.add_argument("--workers", type=int, default=20)
     ap.add_argument("--limit", type=int, default=0)
@@ -134,6 +136,10 @@ def main():
     stats = np.zeros((n, len(heads), len(STATS)), np.float32)
     feat = np.zeros((n, bb.dim), np.float16)
     acc = {j: PixelAcc(len(cats), "cuda") for j, h in enumerate(heads) if h.spec.name in a.pixel}
+    groups = {f"{run}/{p}*": [j for j, nm in enumerate(names) if re.fullmatch(re.escape(f"{run}/{p}") + r"\d+", nm)]
+              for run in a.ckpt for p in a.pixel_mean}
+    groups = {k: (v, PixelAcc(len(cats), "cuda")) for k, v in groups.items() if v}
+    in_group = {j for v, _ in groups.values() for j in v}
     dl = torch.utils.data.DataLoader(ScoreDataset(items, train=False), a.batch, num_workers=a.workers,
                                      pin_memory=True, prefetch_factor=4)
     try:
@@ -143,6 +149,7 @@ def main():
             feat[idx] = f[grids[0]].mean((2, 3)).half().cpu().numpy()
             cat = [cid[items[i]["category"]] for i in idx]
             cache = {g: {} for g in grids}
+            maps = {}
             for j, h in enumerate(heads):
                 with torch.autocast("cuda", dtype=torch.float16):
                     m, s = h(f[h.spec.grid], cache[h.spec.grid])
@@ -150,9 +157,14 @@ def main():
                 stats[idx, j] = map_stats(m).cpu().numpy()
                 if j in acc:
                     acc[j].add(m, lab, cat)
+                if j in in_group:
+                    maps[j] = m.float()
+            for js, ac in groups.values():
+                ac.add(torch.stack([maps[j] for j in js]).mean(0), lab, cat)
             if b % 200 == 0:
                 print(f"{b}/{len(dl)} {time.time() - t0:.0f}s", flush=True)
         pixel = {names[j]: v.result().tolist() for j, v in acc.items()}
+        pixel.update({k: v.result().tolist() for k, (_, v) in groups.items()})
         np.savez(out, logit=logit, stats=stats, feat=feat, names=np.array(names), stat_names=np.array(STATS),
                  key=np.array([i["key"] for i in items]), category=np.array([i["category"] for i in items]),
                  label=np.array([i["label"] for i in items], np.int8), sid=np.array([i["sid"] for i in items]),
