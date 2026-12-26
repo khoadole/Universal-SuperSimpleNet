@@ -19,15 +19,15 @@ def test_zero_shot_is_the_plain_pooled_quantile():
     d = products(50, 0.3, 0.2)
     t = replay_threshold(d, OffsetPrior.fit(d), 0, 0.05)
     f = np.mean([(v > t).mean() for v in d.values()])
-    assert 0.045 < f <= 0.05
+    assert 0.045 < f <= 0.05 + 1e-9
 
 
 def test_fpr_transfers_to_new_products_and_shots_tame_the_worst():
-    src, new = products(400, 0.4, 0.2, seed=1), products(400, 0.4, 0.2, seed=2)
+    src, new = products(3000, 0.4, 0.2, 60, seed=1), products(3000, 0.4, 0.2, 60, seed=2)
     prior, worst = OffsetPrior.fit(src), []
     r = np.random.default_rng(3)
     for k in (0, 1, 5):
-        t = replay_threshold(src, prior, k, 0.05)
+        t = replay_threshold(src, prior, k, 0.05, draws=5)
         f = [(v[k:] - prior.offset(v[:k]) > t).mean() for v in new.values()]
         assert abs(np.mean(f) - 0.05) < 0.012
         worst.append(np.quantile(f, .99))
