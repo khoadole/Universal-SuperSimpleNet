@@ -1,0 +1,68 @@
+[config] dataset=realiad_residual  setup_name=p1_r1_n120
+[config] backbone=timm:vit_small_patch16_dinov3.lvd1689m  layers=[6, 10]  noise_std=0.015
+[config] image_size=(512, 512)  batch=16  epochs=4  seed=1
+[config] categories=all
+Seed set to 1
+Resolution set to: (512, 512)
+[augment] ['HorizontalFlip', 'VerticalFlip', 'RandomRotate90', 'RandomBrightnessContrast']
+[subset] results/paper_pilot/p1/subsets/rep1_n120.txt: 16,000 images, 120 categories
+[residual] sampler: mixed
+[residual] train products : 120
+[residual] holdout products: ['push_button_switch', 'vacuum_switch', 'DVD_switch', 'traceless_hair_clip', 'bluetooth_module', 'laser_diode', 'power_strip_socket', 'ingot_buckle', 'headphone_jack_female', '3_adapter', 'flower_copper_shape', 'kfc_push_key_switch', 'earphone_audio_unit', 'self_lock_switch', 'common_mode_filter', 'sim_card_reader', 'miniature_stepper_motor', 'spherical_airstone', 'electronic_watch_movement', 'single_pole_potentiometer']
+[residual] samples: 16,000  batches/epoch: 1,000
+[residual] references/product: 8
+
+[backbone] timm:vit_small_patch16_dinov3.lvd1689m layers=[6, 10]
+[backbone]   stages: [(384, 32, 32), (384, 32, 32)]
+[backbone]   feature map: (768, 64, 64) (grid 64x64, 768 ch)
+[backbone]   feature std=5.4506 mean=-0.1498 -- noise_std must be scaled to this (WRN50 reference: 0.1140)
+
+epoch 1 batch 100/1000 avg_loss=0.662
+epoch 1 batch 200/1000 avg_loss=0.592
+epoch 1 batch 300/1000 avg_loss=0.557
+epoch 1 batch 400/1000 avg_loss=0.534
+epoch 1 batch 500/1000 avg_loss=0.513
+epoch 1 batch 600/1000 avg_loss=0.505
+epoch 1 batch 700/1000 avg_loss=0.492
+epoch 1 batch 800/1000 avg_loss=0.479
+epoch 1 batch 900/1000 avg_loss=0.472
+epoch 1 batch 1000/1000 avg_loss=0.467
+[residual] epoch 1 -> results/p1_r1_n120/checkpoints/realiad_residual/1/epoch1/weights.pt
+
+epoch 2 batch 100/1000 avg_loss=0.409
+epoch 2 batch 200/1000 avg_loss=0.396
+epoch 2 batch 300/1000 avg_loss=0.397
+epoch 2 batch 400/1000 avg_loss=0.391
+epoch 2 batch 500/1000 avg_loss=0.388
+epoch 2 batch 600/1000 avg_loss=0.386
+epoch 2 batch 700/1000 avg_loss=0.384
+epoch 2 batch 800/1000 avg_loss=0.383
+epoch 2 batch 900/1000 avg_loss=0.381
+epoch 2 batch 1000/1000 avg_loss=0.378
+[residual] epoch 2 -> results/p1_r1_n120/checkpoints/realiad_residual/1/epoch2/weights.pt
+
+epoch 3 batch 100/1000 avg_loss=0.359
+epoch 3 batch 200/1000 avg_loss=0.366
+epoch 3 batch 300/1000 avg_loss=0.355
+epoch 3 batch 400/1000 avg_loss=0.353
+epoch 3 batch 500/1000 avg_loss=0.351
+epoch 3 batch 600/1000 avg_loss=0.352
+epoch 3 batch 700/1000 avg_loss=0.351
+epoch 3 batch 800/1000 avg_loss=0.351
+epoch 3 batch 900/1000 avg_loss=0.35
+epoch 3 batch 1000/1000 avg_loss=0.351
+[residual] epoch 3 -> results/p1_r1_n120/checkpoints/realiad_residual/1/epoch3/weights.pt
+
+epoch 4 batch 100/1000 avg_loss=0.329
+epoch 4 batch 200/1000 avg_loss=0.318
+epoch 4 batch 300/1000 avg_loss=0.314
+epoch 4 batch 400/1000 avg_loss=0.308
+epoch 4 batch 500/1000 avg_loss=0.311
+epoch 4 batch 600/1000 avg_loss=0.307
+epoch 4 batch 700/1000 avg_loss=0.306
+epoch 4 batch 800/1000 avg_loss=0.305
+epoch 4 batch 900/1000 avg_loss=0.305
+epoch 4 batch 1000/1000 avg_loss=0.306
+[residual] epoch 4 -> results/p1_r1_n120/checkpoints/realiad_residual/1/epoch4/weights.pt
+[residual] saved -> results/p1_r1_n120/checkpoints/realiad_residual/1/weights.pt
+[residual] evaluate with: .venv/bin/python tools/eval_fewshot.py --help
