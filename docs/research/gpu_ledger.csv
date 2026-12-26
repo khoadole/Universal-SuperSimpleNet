@@ -6,3 +6,5 @@ finished,run,kind,hours
 2026-12-26 17:15:10,EXP-C-s0,train,0.1921
 2026-12-26 17:26:18,score:screen_s0_dev40,eval,0.1832
 2026-12-26 17:37:48,score:screen_s0_src120,eval,0.1882
+2026-12-26 17:58:58,EXP-B-s1,train,0.3480
+2026-12-26 18:20:25,EXP-B-s2,train,0.3479

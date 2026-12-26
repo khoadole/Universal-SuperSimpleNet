@@ -66,15 +66,18 @@ class PixelAcc:
         """prob: (B, 1, RES, RES) anomaly probabilities; lab: component ids, 0 = normal."""
         z = torch.logit(prob.clamp(1e-7, 1 - 1e-7)).clamp(-LIM, LIM)
         q = ((z + LIM) / (2 * LIM) * (BINS - 1)).round().long().flatten(1)
-        lab = lab.flatten(1)
-        for i in range(q.shape[0]):
-            c, fg = cat[i], lab[i] > 0
-            self.neg[c] += torch.bincount(q[i][~fg], minlength=BINS)
-            if fg.any():
-                self.pos[c] += torch.bincount(q[i][fg], minlength=BINS)
-                area = torch.bincount(lab[i]).double()
-                self.pro[c] += torch.bincount(q[i][fg], weights=1 / area[lab[i][fg].long()], minlength=BINS)
-                self.n_reg[c] += len(area) - 1
+        lab, n = lab.flatten(1).long(), self.neg.numel()
+        c = torch.as_tensor(cat, device=q.device)[:, None]
+        q = q + c * BINS
+        fg = lab > 0
+        self.neg += torch.bincount(q[~fg], minlength=n).view_as(self.neg)
+        if fg.any():
+            self.pos += torch.bincount(q[fg], minlength=n).view_as(self.pos)
+            m = int(lab.max()) + 1                       # region id unique within the batch
+            rid = lab + torch.arange(len(lab), device=q.device)[:, None] * m
+            area = torch.bincount(rid[fg], minlength=len(lab) * m).double()
+            self.pro += torch.bincount(q[fg], weights=1 / area[rid[fg]], minlength=n).view_as(self.pro)
+            self.n_reg.index_add_(0, c[:, 0], (area.view(len(lab), m) > 0).sum(1).double())
 
     def result(self):
         out = []
