@@ -23,3 +23,9 @@ finished,run,kind,hours
 2026-12-26 20:51:11,EXP-E-s2,train,0.1819
 2026-12-26 21:02:56,score:EXP-E_dev40,eval,0.1906
 2026-12-26 21:17:54,EXP-F-base-s0,train,0.2465
+2026-12-26 21:32:57,EXP-F-random-s0,train,0.2484
+2026-12-26 21:47:46,EXP-F-base-s1,train,0.2448
+2026-12-26 22:02:39,EXP-F-random-s1,train,0.2456
+2026-12-26 22:17:28,EXP-F-base-s2,train,0.2447
+2026-12-26 22:32:21,EXP-F-random-s2,train,0.2456
+2026-12-26 22:56:40,score:EXP-F_dev40,eval,0.4038

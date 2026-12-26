@@ -79,4 +79,18 @@ sample, and a certificate would need at least 59 of them at 5 % (arXiv 2610.0023
 
 ## Changes
 
-(none)
+2026-12-26, before any T_var, R_test, VisA or BTAD score of the final models exists; motivated by development
+results D6-D15 only:
+
+* Primary model: U-SSN with ViT-B features; the ViT-S version is reported next to it.
+* C1 is tested on it: SR@5 of the K = 4 blind-head ensemble minus the single head with the original
+  objective, trained on the same batches, on the 48 T_var products; two-sided category bootstrap.
+* C2 now compares with the threshold that current practice would use, normals of products the head was
+  trained on, instead of the 20 held-out products: |realised macro FPR - 5 %| with the blind threshold is
+  smaller than with the seen-product threshold. In development the 20-product threshold was nearly as
+  accurate on average as the blind one but twice as variable; it is reported as a third row.
+* Secondary, descriptive: n-image adaptation (n = 1, 2, 5, 10, 20) with shots from the official training
+  normals, the same calibration applied to AnomalyVFM and AnomalyCLIP, and all of this on R_test, VisA, BTAD
+  and MVTec AD.
+* All methods are scored on the full official test lists of T_var; on R_test 200 normal and 200 anomalous
+  images per category (seeded).

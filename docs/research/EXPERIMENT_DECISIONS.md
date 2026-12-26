@@ -88,3 +88,13 @@ AUROC -0.000. Variance alone gives +0.019 and costs 0.011 AUROC; balance alone +
 nothing (balance + flatness +0.004). The final recipe is absolute readout + class-balanced score loss +
 batch variance of normal scores. The sub-cell head recovers a third of the localisation lost by the
 32x32 grid (pixel AP 0.449 -> 0.461, 64x64: 0.479), not enough; the final models use the 64x64 grid.
+
+**D14 (after EXP-F, three replicates, 2x2).** Main effects on SR@5: domain randomisation +0.013
+[-0.002, +0.030]; `raw+selfref` +0.004 [-0.022, +0.016]. Both miss the 0.02 bar: rejected, although
+randomisation is positive in most cells. The recipe stays the simplest one.
+
+**D15 Method frozen** (`configs/ussn/final.yaml`, tag `protocol-v2-frozen-method`): SuperSimpleNet head, absolute
+readout, 64x64 grid, class-balanced score loss, normal-score variance penalty (weight 1), K = 4
+product-blind heads averaged in logits, thresholds and offset/scale adaptation from blind source scores
+(`ussn/calibrate.py`). Two backbones, DINOv3 ViT-S and ViT-B. Baseline on the same batches: one
+SuperSimpleNet head with the original objective (`abs`).
