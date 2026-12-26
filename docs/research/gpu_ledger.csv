@@ -17,3 +17,4 @@ finished,run,kind,hours
 2026-12-26 19:51:46,EXP-D-riad-s0,train,0.2418
 2026-12-26 19:59:49,score:EXP-D_dev40,eval,0.1328
 2026-12-26 20:09:30,score:EXP-D-vitb_dev40,eval,0.1599
+2026-12-26 20:17:56,AnomalyVFM:vfm_src120,eval,0.1367

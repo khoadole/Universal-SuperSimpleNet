@@ -1,11 +1,13 @@
 """Named image lists. Final-test lists refuse to load unless the protocol is unlocked."""
 import json
 import random
+import subprocess
 from pathlib import Path
 
 from ussn.data import load_category
 
 SPLITS = Path("splits")
+FREEZE_TAG = "protocol-v2-frozen-method"
 
 
 def _rng(*key):
@@ -31,7 +33,53 @@ def source_mix(root, cats, n_anom=100, seed=2027):
     return out
 
 
+def _unlocked(name):
+    """T_var, R_test, VisA and BTAD are scored after the method is frozen (protocol V2)."""
+    tag = subprocess.run(["git", "tag", "-l", FREEZE_TAG], capture_output=True, text=True).stdout.strip()
+    if not tag:
+        raise SystemExit(f"{name} is a final-test list; tag {FREEZE_TAG} does not exist yet")
+
+
+def _final(name, root):
+    roles = final_roles()
+    if name == "src92":            # calibration scores of the final source products
+        return source_mix(root, roles["source"])
+    if name == "src92_normal60":
+        return [i for c in roles["source"] for i in _rng(2027, c, 0).sample(
+            [i for i in load_category(root, "variety", c) if not i["label"]], 60)]
+    if name == "cal20":            # normals of the 20 held-out calibration products
+        return [i for c in roles["calibration"] for i in load_category(root, "variety", c) if not i["label"]]
+    if name == "cal20_normal60":
+        return [i for c in roles["calibration"] for i in _rng(2027, c, 0).sample(
+            [i for i in load_category(root, "variety", c) if not i["label"]], 60)]
+    if name == "tvar":
+        _unlocked(name)
+        return [i for c in roles["T_var"] for i in load_category(root, "variety", c, ("test",))]
+    if name == "tvar_shots":
+        _unlocked(name)
+        return [i for c in roles["T_var"] for i in load_category(root, "variety", c, ("train",))]
+    if name in ("rtest", "rtest_shots"):
+        _unlocked(name)
+        return _realiad(root, roles["R_test"], name.endswith("shots"))
+    return None
+
+
+def _realiad(root, cats, shots):
+    if shots:                      # official train normals
+        return [i for c in cats for i in _rng(2027, c, "shots").sample(load_category(root, "realiad", c, ("train",)), 100)]
+    out = []
+    for c in cats:                 # 200 normal and 200 anomalous images of the official test list
+        items = load_category(root, "realiad", c, ("test",))
+        for y in (0, 1):
+            g = [i for i in items if i["label"] == y]
+            out += _rng(2027, c, y).sample(g, min(200, len(g)))
+    return out
+
+
 def get(name, root="datasets"):
+    fin = _final(name, root)
+    if fin is not None:
+        return fin
     s = split120()
     if name == "dev40":        # official test list of the 40 development categories
         return [i for c in s["val"] + s["test"] for i in load_category(root, "variety", c, ("test",))]
@@ -42,20 +90,12 @@ def get(name, root="datasets"):
     if name == "src120_normal60":  # threshold calibration of slow external models
         return [i for c in s["train"] for i in _rng(2027, c, 0).sample(
             [i for i in load_category(root, "variety", c) if not i["label"]], 60)]
-    if name == "rdev_shots":     # official train normals of the same categories
-        return [i for c in final_roles()["R_dev"] for i in _rng(2027, c, "shots").sample(
-            load_category(root, "realiad", c, ("train",)), 100)]
-    if name == "rdev":           # other imaging set-up, development categories, official test list
-        cats = final_roles()["R_dev"]
-        out = []
-        for c in cats:
-            items = load_category(root, "realiad", c, ("test",))
-            for y in (0, 1):
-                g = [i for i in items if i["label"] == y]
-                out += _rng(2027, c, y).sample(g, min(200, len(g)))
-        return out
+    if name in ("rdev", "rdev_shots"):   # other imaging set-up, development categories
+        return _realiad(root, final_roles()["R_dev"], name.endswith("shots"))
     if name.split("_")[0] in EXTERNAL:   # e.g. visa_test, visa_train (normals for K-shot)
         src, part = name.split("_")
+        if src != "mvtec":
+            _unlocked(name)
         items = [i for i in EXTERNAL[src](root) if i["split"] == part]
         if part == "train":              # 100 images per category are plenty for K <= 20
             by = {}
