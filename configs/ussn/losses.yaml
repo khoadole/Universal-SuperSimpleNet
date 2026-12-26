@@ -7,3 +7,5 @@
 - {name: bal_flat, grid: 32, img_balance: true, map_flat_w: 1.0}
 - {name: var_flat, grid: 32, norm_var_w: 1.0, map_flat_w: 1.0}
 - {name: all, grid: 32, img_balance: true, norm_var_w: 1.0, map_flat_w: 1.0}
+- {name: all_shuffle, grid: 32, shuffle: true, img_balance: true, norm_var_w: 1.0, map_flat_w: 1.0}
+- {name: abs_shuffle, grid: 32, shuffle: true}

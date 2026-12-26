@@ -11,7 +11,7 @@ import torch.nn.functional as F
 
 from common.loss import focal_loss
 from model.feature_extractor import FeatureExtractor
-from model.supersimplenet import Discriminator, FeatureAdaptor
+from model.supersimplenet import Discriminator, FeatureAdaptor, init_weights
 
 RMS_SCALE = 5.4527  # mean per-image feature RMS on the Variety training categories
 
@@ -29,7 +29,12 @@ class HeadSpec:
     adapt_dim: int = 384
     input: str = "raw"             # '+'-joined blocks of: raw center inorm selfref proto
     mixstyle: float = 0.0          # probability of mixing feature statistics between images
+    shuffle: bool = False          # grid 32 only: predict a 64x64 map as 2x2 sub-cells per token
     extra: dict = field(default_factory=dict)
+
+    @property
+    def map_grid(self):
+        return self.grid * (2 if self.shuffle else 1)
 
 
 BACKBONES = {   # name: (timm model, blocks, input size, mean feature RMS on source images)
@@ -128,14 +133,42 @@ def mix_style(f, p):
     return (f - mu) / sd * (lam * sd + (1 - lam) * sd[perm]) + lam * mu + (1 - lam) * mu[perm]
 
 
+class ShuffleDiscriminator(nn.Module):
+    """SuperSimpleNet discriminator (absolute readout) on 32x32 tokens whose segmentation
+    branch predicts 2x2 sub-cells per token. Same map resolution as the original 64x64 head at
+    about a quarter of its cost, because features are not interpolated first."""
+
+    def __init__(self, dim, hidden=1024):
+        super().__init__()
+        self.seg = nn.Sequential(nn.Conv2d(dim, hidden, 1), nn.BatchNorm2d(hidden), nn.LeakyReLU(0.2, inplace=True),
+                                 nn.Conv2d(hidden, 4, 1, bias=False))
+        self.dec_head = nn.Sequential(nn.Conv2d(dim + 4, 128, 5, padding="same"), nn.BatchNorm2d(128), nn.ReLU(inplace=True))
+        self.fc_score = nn.Linear(128 * 2 + 2, 1)
+        self.apply(init_weights)
+
+    def get_params(self):
+        return self.seg.parameters(), [*self.dec_head.parameters(), *self.fc_score.parameters()]
+
+    def forward(self, seg_features, cls_features):
+        cells = self.seg(seg_features)
+        amap = F.pixel_shuffle(cells, 2)
+        d, m = self.dec_head(torch.cat((cls_features, cells.detach()), 1)), amap.detach()
+        z = torch.cat((d.amax((2, 3)), d.mean((2, 3)), m.amax((2, 3)), m.mean((2, 3))), 1)
+        return amap, self.fc_score(z)[:, 0]
+
+
 class Head(nn.Module):
     def __init__(self, spec: HeadSpec, in_dim):
         super().__init__()
         self.spec = spec
         self.adaptor = FeatureAdaptor(projection_dim=in_dim * len(spec.input.split("+")), out_dim=spec.adapt_dim)
-        self.disc = Discriminator(projection_dim=spec.adapt_dim, hidden_dim=1024,
-                                  feature_w=spec.grid, feature_h=spec.grid,
-                                  config={"score_mode": spec.score_mode, "stop_grad": True})
+        if spec.shuffle:
+            assert spec.score_mode == "abs"
+            self.disc = ShuffleDiscriminator(spec.adapt_dim)
+        else:
+            self.disc = Discriminator(projection_dim=spec.adapt_dim, hidden_dim=1024,
+                                      feature_w=spec.grid, feature_h=spec.grid,
+                                      config={"score_mode": spec.score_mode, "stop_grad": True})
 
     def forward(self, feats, cache=None):
         if self.training and self.spec.mixstyle:

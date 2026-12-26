@@ -61,4 +61,7 @@ AUROC -0.011; **absolute readout + losses +0.040 [+0.010, +0.064], AUROC -0.003 
 all replicates positive; hybrid +0.002. So D3(a) was wrong: the losses give the gain and the contrast
 readout costs ranking. `B3_abs_cal` passes the adoption rule and replaces CAL2 as recipe and as the
 strongest baseline. D3(b): the 32x32 grid changes SR@5 by +0.000 and AUROC by -0.004 at a quarter of
-the head cost; used from now on. EXP-D was edited to use the absolute readout before it started.
+the head cost. But it loses localisation (pixel AP 0.479 -> 0.449, AUPRO 0.793 -> 0.777), so by rule 5 it is
+not adopted for the final model; it is used for score experiments only. A cheap fix is tested in
+EXP-E: predict 2x2 sub-cells per token (`shuffle`) instead of interpolating the features. The losses
+do not change localisation (pixel AP 0.479-0.480 for every 64x64 variant). EXP-D was edited to use the absolute readout before it started.

@@ -121,7 +121,7 @@ def main():
                 y = y.cuda(non_blocking=True).float()
                 fold = item_fold[idx].cuda()
                 feats = bb(x, grids)
-                masks = {g: (F.adaptive_max_pool2d(m, (g, g)) > 0.5).float() for g in grids}
+                masks = {g: (F.adaptive_max_pool2d(m, (g, g)) > 0.5).float() for g in {h.spec.map_grid for h in heads}}
                 full = {g: {} for g in grids}      # derived inputs shared by full-data heads
                 for h, opt in zip(heads, opts):
                     s = h.spec
@@ -132,7 +132,7 @@ def main():
                     opt.zero_grad(set_to_none=True)
                     with torch.autocast("cuda", dtype=torch.bfloat16):
                         amap, score = h(feats[s.grid][sel], full[s.grid] if s.fold < 0 else None)
-                    loss = head_loss(amap, score, masks[s.grid][sel], yy, s)
+                    loss = head_loss(amap, score, masks[s.map_grid][sel], yy, s)
                     loss.backward()
                     opt.step()
                     run[s.name] += loss.detach()
