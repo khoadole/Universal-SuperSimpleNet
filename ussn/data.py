@@ -45,11 +45,18 @@ def load_category(root, source, category, splits=("train", "test")):
     return out
 
 
-def transforms(train, size=512):
+def transforms(train, size=512, policy="base"):
+    """policy: "base" = augmentation of the pilots; "random" = base + domain randomisation
+    (zoom-crops and colour changes that alter what the product looks like)."""
     aug = []
-    if train:  # same augmentation as the P-1 / P-2 pilots
-        aug = [A.HorizontalFlip(p=0.5), A.VerticalFlip(p=0.5), A.RandomRotate90(p=0.75),
-               A.RandomBrightnessContrast(brightness_limit=0.12, contrast_limit=0.12, p=0.3)]
+    if train:
+        if policy == "random":
+            aug += [A.RandomResizedCrop((size, size), scale=(0.25, 1.0), ratio=(0.75, 1.33), p=0.5),
+                    A.HueSaturationValue(hue_shift_limit=90, sat_shift_limit=60, val_shift_limit=20, p=0.5),
+                    A.ChannelShuffle(p=0.2), A.ToGray(p=0.15), A.InvertImg(p=0.1),
+                    A.RandomGamma((60, 160), p=0.3)]
+        aug += [A.HorizontalFlip(p=0.5), A.VerticalFlip(p=0.5), A.RandomRotate90(p=0.75),
+                A.RandomBrightnessContrast(brightness_limit=0.12, contrast_limit=0.12, p=0.3)]
     return A.Compose([A.Resize(size, size), *aug, A.Normalize(mean=MEAN, std=STD), ToTensorV2()])
 
 
@@ -77,9 +84,9 @@ def open_pack(data_root="datasets"):
 
 
 class ManifestDataset(Dataset):
-    def __init__(self, items, train, size=512, extra_aug=None, data_root="datasets"):
-        self.items, self.tf = items, transforms(train, size)
-        self.extra_aug = extra_aug
+    def __init__(self, items, train, size=512, policy="base", data_root="datasets"):
+        self.items, self.tf = items, transforms(train, size, policy)
+        self.relabel = train and policy != "base"   # a crop may lose the defect
         self.pack = open_pack(data_root)
 
     def __len__(self):
@@ -100,10 +107,9 @@ class ManifestDataset(Dataset):
             if m.shape != (h, w):
                 m = cv2.resize(m, (w, h), interpolation=cv2.INTER_NEAREST)
             mask = (m > 127).astype(np.float32)
-        if self.extra_aug is not None:
-            img = self.extra_aug(img)
         out = self.tf(image=img, mask=mask)
-        return out["image"], out["mask"], it["label"], i
+        label = int(out["mask"].max() > 0) if self.relabel else it["label"]
+        return out["image"], out["mask"], label, i
 
 
 def seeded_loader(ds, batch, shuffle, seed, workers=12, drop_last=False):

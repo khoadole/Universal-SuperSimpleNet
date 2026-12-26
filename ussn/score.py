@@ -117,7 +117,9 @@ def main():
     cats = sorted({i["category"] for i in items})
     cid = {c: n for n, c in enumerate(cats)}
     t0 = time.time()
-    bb = Backbone().cuda()
+    kinds = {json.loads((RUNS / r / "meta.json").read_text())["args"].get("backbone", "dinov3_s") for r in a.ckpt}
+    assert len(kinds) == 1, f"one backbone per scoring pass, got {kinds}"
+    bb = Backbone(kinds.pop()).cuda()
     heads, names = [], []
     for run in a.ckpt:
         hs, _ = load_heads(RUNS / run / "heads.pt", bb.dim, names=a.names)

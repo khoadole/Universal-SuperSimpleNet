@@ -44,8 +44,8 @@ class Bank:
 
 def main():
     tag = sys.argv[1] if len(sys.argv) > 1 else "EXP-B"
+    runs = sys.argv[2:] or [f"{tag}-s{i}" for i in range(3)]
     src, dev = Scores(RUNS / f"scores/{tag}_src120.npz"), Scores(RUNS / f"scores/{tag}_dev40.npz")
-    runs = [f"{tag}-s{i}" for i in range(3)]
     banks = [Bank(src, dev, r) for r in runs]
 
     print("== Source categories: seen vs never seen by the scoring head (fold heads, raw logit)")

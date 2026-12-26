@@ -27,3 +27,30 @@ above `raw`; keep at most two for three replicates.
 fixed source thresholds on unseen targets are already published (CMRC 2612.16016, CRESS
 2610.00236); out-of-group stacking and thresholds are known outside inspection. The paper must
 not claim those as firsts.
+
+**D6 (after EXP-B/C seed 0, 45k development images).** (c) of D3 holds clearly: on source products the
+fold heads reach SR@5 0.52 (per-product threshold 0.59) when they have seen the product and 0.30
+(0.49) when they have not; worst product FPR 0.29 vs 0.97. Seen-product validation hides the
+problem; blind heads reproduce what happens on the 40 development products.
+*Rejected at screening:* `center`, `inorm`, `selfref`, `mixstyle` (no SR@5 gain >= 0.02 over `raw`;
+two identically configured baselines differ by 0.038 in one seed, so single-seed SR@5 is noisy).
+`raw+selfref` gains about 0.01-0.015 AUROC and is kept as an option. *Rejected:* linear or small
+MLP readouts and tail losses on map statistics, whether fitted on blind or seen evidence, and
+CADA-style offset regressors from the frozen image descriptor (cross-validated R2 about 0 with
+120 products): product offsets agree between our heads (r = 0.89) and with AnomalyVFM (r = 0.73),
+which shares neither data nor backbone with them, so most of the offset looks intrinsic to the
+product rather than an accident of one head.
+
+**D7 Method direction (before EXP-D).** Category cross-fitting is used for calibration, not for a
+second-stage scorer: (1) K blind heads trained in the same pass on the shared frozen backbone;
+(2) the shared threshold is the (1 - alpha) quantile of blind scores of the source products;
+(3) with K normal images of a new product, its offset is estimated by empirical Bayes, with the
+between-product variance taken from blind scores. First check (one seed, 5 % target): threshold
+from seen products gives 25 % realised FPR, from blind heads 7.8 %; one normal image cuts the worst
+product's FPR from 0.94 to 0.48. To be tested on three seeds and against the baselines below.
+Baselines: held-out images of seen products (CMRC protocol), 20 held-out products, single split
+instead of rotation, target-only thresholds from K images, AnomalyVFM with the same source rule.
+
+**D8 EXP-D (screening, seed 0).** Can the detector itself be made more comparable across products?
+Candidates: domain randomisation, ViT-B, +8k images of 15 Real-IAD products. Keep one if SR@5 averaged
+over the full-data and fold-ensemble variants rises by >= 0.03 over the base run.

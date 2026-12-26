@@ -3,3 +3,6 @@ finished,run,kind,hours
 2026-12-26 16:42:13,EXP-B-s0,train,0.3462
 2026-12-26 16:50:01,AnomalyVFM:vfm_smoke,eval,0.0564
 2026-12-26 17:03:14,AnomalyVFM:vfm_dev40,eval,0.2061
+2026-12-26 17:15:10,EXP-C-s0,train,0.1921
+2026-12-26 17:26:18,score:screen_s0_dev40,eval,0.1832
+2026-12-26 17:37:48,score:screen_s0_src120,eval,0.1882

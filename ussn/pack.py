@@ -40,8 +40,12 @@ def main():
     ap.add_argument("--threads", type=int, default=32)
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--subset", default="", help="pack only the images listed in this file")
+    ap.add_argument("--roles", default="", help="<split.json>:<role>, pack only these categories")
     a = ap.parse_args()
     cats = sorted(p.stem for p in (Path(a.data) / SOURCES[a.source][1]).glob("*.json"))
+    if a.roles:
+        f, role = a.roles.split(":")
+        cats = json.loads(Path(f).read_text())[role]
     keep = set(Path(a.subset).read_text().split()) if a.subset else None
     jobs = []
     for c in cats:

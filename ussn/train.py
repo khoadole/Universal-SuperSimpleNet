@@ -30,6 +30,11 @@ def category_folds(categories, k, seed):
     return {str(c): i % k for i, c in enumerate(order)}
 
 
+def full_items(root, cats, source="variety"):
+    """All usable images of the given categories (both official splits, defects with masks)."""
+    return [it for c in cats for it in load_category(root, source, c) if not it["label"] or it["mask"]]
+
+
 def subset_items(root, path):
     keep = set(Path(path).read_text().split())
     cats = sorted({k.split("/", 1)[0] for k in keep})
@@ -42,7 +47,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", required=True)
     ap.add_argument("--data", default="datasets")
-    ap.add_argument("--subset", required=True)
+    ap.add_argument("--subset", default="", help="image list; or use --split")
+    ap.add_argument("--split", default="", help="<split.json>:<role>, trains on all its images")
+    ap.add_argument("--extra-realiad", default="", help="<split.json>:<role> of Real-IAD categories to add")
+    ap.add_argument("--extra-n", type=int, default=0, help="images drawn from the extra set (0 = all)")
+    ap.add_argument("--backbone", default="dinov3_s")
+    ap.add_argument("--policy", default="base")
     ap.add_argument("--heads", required=True)
     ap.add_argument("--only", nargs="*", default=None)
     ap.add_argument("--seed", type=int, required=True)
@@ -59,7 +69,17 @@ def main():
     specs = [HeadSpec(**s) for s in yaml.safe_load(Path(a.heads).read_text())]
     if a.only:
         specs = [s for s in specs if s.name in a.only]
-    items = subset_items(a.data, a.subset)
+    if a.subset:
+        items = subset_items(a.data, a.subset)
+    else:
+        f, role = a.split.split(":")
+        items = full_items(a.data, json.loads(Path(f).read_text())[role])
+    if a.extra_realiad:
+        f, role = a.extra_realiad.split(":")
+        more = full_items(a.data, json.loads(Path(f).read_text())[role], "realiad")
+        if a.extra_n:
+            more = [more[i] for i in np.random.default_rng(a.seed).permutation(len(more))[:a.extra_n]]
+        items += more
     cats = sorted({it["category"] for it in items})
     fold_of = category_folds(cats, a.folds, a.seed)
     item_fold = torch.tensor([fold_of[it["category"]] for it in items])
@@ -73,7 +93,7 @@ def main():
 
     t_gpu = time.time()
     torch.backends.cudnn.benchmark = True
-    bb = Backbone().cuda()
+    bb = Backbone(a.backbone).cuda()
     grids = sorted({s.grid for s in specs})
     heads, opts = [], []
     for s in specs:
@@ -85,7 +105,7 @@ def main():
     n_par = {h.spec.name: sum(p.numel() for p in h.parameters()) for h in heads}
     print("params", n_par, file=log)
 
-    loader = seeded_loader(ManifestDataset(items, train=True), a.batch, True, a.seed, a.workers)
+    loader = seeded_loader(ManifestDataset(items, train=True, policy=a.policy), a.batch, True, a.seed, a.workers)
     total, step, t0 = a.epochs * len(loader), 0, time.time()
     run = {h.spec.name: 0.0 for h in heads}
     try:

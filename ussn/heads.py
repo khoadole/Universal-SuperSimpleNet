@@ -32,13 +32,25 @@ class HeadSpec:
     extra: dict = field(default_factory=dict)
 
 
+BACKBONES = {   # name: (timm model, blocks, input size, mean feature RMS on source images)
+    "dinov3_s": ("timm:vit_small_patch16_dinov3.lvd1689m", (6, 10), 512, RMS_SCALE),
+    "dinov3_b": ("timm:vit_base_patch16_dinov3.lvd1689m", (6, 10), 512, None),
+    "dinov2_s": ("timm:vit_small_patch14_reg4_dinov2.lvd142m", (6, 10), 448, None),
+    "wrn50": ("wide_resnet50_2", ("layer2", "layer3"), 512, None),
+}
+
+
 class Backbone(nn.Module):
-    def __init__(self, name="timm:vit_small_patch16_dinov3.lvd1689m", layers=(6, 10), size=512,
-                 rms_scale=RMS_SCALE, feature_norm="rms"):
+    """rms_scale=None: features are brought to RMS_SCALE, so every backbone feeds the heads
+    at the same scale and the head learning rates stay comparable."""
+
+    def __init__(self, key="dinov3_s", feature_norm="rms"):
         super().__init__()
+        name, layers, self.size, rms = BACKBONES[key]
+        self.key = key
         self.fx = FeatureExtractor(backbone=name, layers=list(layers), patch_size=3,
-                                   image_size=(size, size), feature_norm=feature_norm,
-                                   feature_norm_scale=rms_scale)
+                                   image_size=(self.size, self.size), feature_norm=feature_norm,
+                                   feature_norm_scale=rms or RMS_SCALE)
         self.fx._logged_stats = True
         self.fx.eval().requires_grad_(False)
         self.dim = self.fx.feature_dim[0]
@@ -47,6 +59,8 @@ class Backbone(nn.Module):
     def forward(self, x, grids=(64,)):
         """{grid: (B, C, grid, grid)} float32 features."""
         out = {}
+        if x.shape[-1] != self.size:
+            x = F.interpolate(x, size=(self.size, self.size), mode="bilinear", antialias=True)
         with torch.autocast("cuda", dtype=torch.float16, enabled=x.is_cuda):
             raw = self.fx._as_list(self.fx.feature_extractor(x))
         for g in grids:
