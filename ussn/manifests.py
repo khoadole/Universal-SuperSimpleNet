@@ -16,6 +16,10 @@ def split120():
     return json.loads((SPLITS / "split_120_20_20.json").read_text())
 
 
+def final_roles():
+    return json.loads((SPLITS / "final_v2.json").read_text())
+
+
 def source_mix(root, cats, n_anom=100, seed=2027):
     """All normal images (both official splits) and up to n_anom masked defects per category."""
     out = []
@@ -38,8 +42,11 @@ def get(name, root="datasets"):
     if name == "src120_normal60":  # threshold calibration of slow external models
         return [i for c in s["train"] for i in _rng(2027, c, 0).sample(
             [i for i in load_category(root, "variety", c) if not i["label"]], 60)]
+    if name == "rdev_shots":     # official train normals of the same categories
+        return [i for c in final_roles()["R_dev"] for i in _rng(2027, c, "shots").sample(
+            load_category(root, "realiad", c, ("train",)), 100)]
     if name == "rdev":           # other imaging set-up, development categories, official test list
-        cats = json.loads((SPLITS / "final_v2.json").read_text())["R_dev"]
+        cats = final_roles()["R_dev"]
         out = []
         for c in cats:
             items = load_category(root, "realiad", c, ("test",))

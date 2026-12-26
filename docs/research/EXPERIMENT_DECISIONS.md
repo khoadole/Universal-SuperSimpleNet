@@ -76,3 +76,8 @@ not fall by more than 0.005. Real-IAD sources are kept for the cross-set-up ques
 
 **D11 Few-image rule.** Shrinking the variance as well as the offset improves the rule for n >= 5 on EXP-B
 (n = 5: recall 0.431 at 4.6 % FPR against 0.410 at 4.4 %; worst product 0.15 against 0.21). Adopted.
+
+**D12 (after EXP-D ViT-B, seed 0).** A frozen DINOv3 ViT-B raises SR@5 by 0.051 and AUROC by 0.020 on average
+over five head types, more than any head-side change. The number of trained parameters hardly changes.
+The final study therefore reports two sizes, U-SSN-S and U-SSN-B, with the same heads and recipe. This
+also bounds the head-side story: better frozen features make unseen products more comparable.
