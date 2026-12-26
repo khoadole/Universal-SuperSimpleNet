@@ -60,8 +60,12 @@ class PixelAcc:
 
     def add(self, amap, lab, cat):
         up = self.blur(F.interpolate(amap.float(), size=(512, 512), mode="bilinear"))
-        p = F.interpolate(torch.sigmoid(up), size=(RES, RES), mode="bilinear").clamp(1e-7, 1 - 1e-7)
-        q = ((torch.logit(p).clamp(-LIM, LIM) + LIM) / (2 * LIM) * (BINS - 1)).round().long().flatten(1)
+        self.accumulate(F.interpolate(torch.sigmoid(up), size=(RES, RES), mode="bilinear"), lab, cat)
+
+    def accumulate(self, prob, lab, cat):
+        """prob: (B, 1, RES, RES) anomaly probabilities; lab: component ids, 0 = normal."""
+        z = torch.logit(prob.clamp(1e-7, 1 - 1e-7)).clamp(-LIM, LIM)
+        q = ((z + LIM) / (2 * LIM) * (BINS - 1)).round().long().flatten(1)
         lab = lab.flatten(1)
         for i in range(q.shape[0]):
             c, fg = cat[i], lab[i] > 0

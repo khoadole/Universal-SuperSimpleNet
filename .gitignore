@@ -17,3 +17,5 @@ wandb/
 !/results/paper_pilot/summary.csv
 /logs/*
 !/logs/paper_*.log
+scripts/env.local.sh
+/runs/
