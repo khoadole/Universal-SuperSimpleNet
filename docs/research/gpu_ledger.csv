@@ -2,3 +2,4 @@ finished,run,kind,hours
 2026-12-26 16:13:49,bench1,train,0.0200
 2026-12-26 16:42:13,EXP-B-s0,train,0.3462
 2026-12-26 16:50:01,AnomalyVFM:vfm_smoke,eval,0.0564
+2026-12-26 17:03:14,AnomalyVFM:vfm_dev40,eval,0.2061
