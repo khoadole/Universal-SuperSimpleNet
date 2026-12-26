@@ -1,0 +1,17 @@
+# Experiment B: readout x calibration losses, all heads trained on identical batches.
+# "cal" = the three CAL2 terms: class-balanced image focal loss (a weighting), batch
+# variance of normal scores (a loss) and per-map variance on good images (a loss).
+# F0..F3 are category folds of the baseline: fold k never trains on source fold k.
+- {name: B0_abs}
+- {name: B1_con_cal, score_mode: contrast, img_balance: true, norm_var_w: 1.0, map_flat_w: 1.0}
+- {name: B2_con, score_mode: contrast}
+- {name: B3_abs_cal, img_balance: true, norm_var_w: 1.0, map_flat_w: 1.0}
+- {name: B4_hyb, score_mode: hybrid}
+- {name: B0g_abs, grid: 32}
+- {name: B1g_con_cal, grid: 32, score_mode: contrast, img_balance: true, norm_var_w: 1.0, map_flat_w: 1.0}
+- {name: B2g_con, grid: 32, score_mode: contrast}
+- {name: B3g_abs_cal, grid: 32, img_balance: true, norm_var_w: 1.0, map_flat_w: 1.0}
+- {name: F0, fold: 0, grid: 32}
+- {name: F1, fold: 1, grid: 32}
+- {name: F2, fold: 2, grid: 32}
+- {name: F3, fold: 3, grid: 32}
