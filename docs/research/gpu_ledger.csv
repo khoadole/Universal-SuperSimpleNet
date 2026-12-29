@@ -103,3 +103,5 @@ finished,run,kind,hours
 2026-12-28 05:02:56,EXP-G-wrn50-s2,train,0.3438
 2026-12-28 05:25:11,score:EXP-G-wrn50_dev40,eval,0.3699
 2026-12-28 05:43:59,score:EXP-G-wrn50_src120,eval,0.3108
+2026-12-29 10:10:59,anomalyclip:CLIPM_src92_normal60,eval,0.4551
+2026-12-29 10:18:13,anomalyclip:CLIPM_cal20_normal60,eval,0.1193

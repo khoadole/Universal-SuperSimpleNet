@@ -20,3 +20,4 @@ wandb/
 !/logs/paper_*.log
 scripts/env.local.sh
 /runs/
+/docs/paper/icip2027/main.pdf

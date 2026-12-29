@@ -13,10 +13,11 @@ comes with no label, no identity and, by default, no reference image. We want $t
 source data only, to give a false positive rate (FPR) near a target $\alpha$ on average over new
 products, and as much recall as possible.
 
-\textbf{Detector.} A frozen DINOv3 ViT~\cite{simeoni2025dinov3} maps a $512{\times}512$ image to the
+\textbf{Detector.} We replace the WideResNet-50 of SuperSimpleNet~\cite{rolih2024supersimplenet} by a vision
+transformer and adapt the feature path to it. A frozen DINOv3 ViT~\cite{simeoni2025dinov3} maps a $512{\times}512$ image to the
 tokens of blocks 6 and 10, which are concatenated, upsampled to $64{\times}64$, averaged over
-$3{\times}3$ neighbours and scaled to constant RMS per image. A head follows
-SuperSimpleNet~\cite{rolih2024supersimplenet}: a $1{\times}1$ adaptor to 384 channels, a
+$3{\times}3$ neighbours and scaled to constant RMS per image. The head keeps the design of
+SuperSimpleNet: a $1{\times}1$ adaptor to 384 channels, a
 two-layer segmentation branch that gives an anomaly map, and a $5{\times}5$ convolution over
 features and map whose pooled activations give the image score in logits. We keep its map and score
 losses and change two things in the score loss, because its aim is now one scale for all products.

@@ -114,7 +114,7 @@ def compute(part):
 
 # --- LaTeX -----------------------------------------------------------------------------------
 LABEL = {"clip": r"AnomalyCLIP~\cite{zhou2024anomalyclip}", "vfm": r"AnomalyVFM~\cite{fucka2026anomalyvfm}",
-         "abs-W": "SSN head, WideResNet-50", "abs-S": "SSN head, DINOv3-S", "abs-B": "SSN head, DINOv3-B",
+         "abs-W": "SuperSimpleNet, WideResNet-50", "abs-S": "SSN head, DINOv3-S (ours)", "abs-B": "SSN head, DINOv3-B (ours)",
          "cal-S": r"\quad + calibration losses", "cal-B": r"\quad + calibration losses",
          "ussn-S": r"\quad + blind heads (U-SSN-S)", "ussn-B": r"\quad + blind heads (U-SSN-B)"}
 

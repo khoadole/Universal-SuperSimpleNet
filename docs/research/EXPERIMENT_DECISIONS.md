@@ -98,3 +98,10 @@ readout, 64x64 grid, class-balanced score loss, normal-score variance penalty (w
 product-blind heads averaged in logits, thresholds and offset/scale adaptation from blind source scores
 (`ussn/calibrate.py`). Two backbones, DINOv3 ViT-S and ViT-B. Baseline on the same batches: one
 SuperSimpleNet head with the original objective (`abs`).
+
+**D16 (2026-12-29, after the final scores) Contribution framing.** Moving SuperSimpleNet from WideResNet-50 to
+frozen DINOv3 with multi-product training is the project author's own work and is presented as the first
+contribution. Rows "SSN head, DINOv3" are therefore ablations of U-SSN, never "the original SuperSimpleNet"; the
+starting point is the WideResNet-50 row. DINO features are common in anomaly detection (Dinomaly, AD-DINOv3,
+AnomalyVFM), so the paper claims the adaptation and its matched measurement, not a first use of DINOv3.
+The registered test C1 keeps its registered comparator (same DINOv3 features).

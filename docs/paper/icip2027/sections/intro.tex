@@ -16,10 +16,11 @@ The second half is rarely tested. Most benchmarks report AUROC per category, or 
 threshold tuned on the test labels; a recent review calls this an oracle diagnostic and lists the
 cost of moving one threshold to a new product as an open measurement~\cite{zhang2026protocols}.
 
-We measure that cost for a supervised detector and trace it to its source. The detector is a
-small segmentation-and-score head in the style of SuperSimpleNet~\cite{rolih2024supersimplenet}
-on a frozen DINOv3 ViT~\cite{simeoni2025dinov3}, trained once on real defect masks of many
-products of Real-IAD Variety~\cite{zhu2026realiadvariety}. Fig.~\ref{fig:motivation} shows the problem.
+We measure that cost for a supervised detector and trace it to its source. SuperSimpleNet~\cite{rolih2024supersimplenet}
+is built on WideResNet-50 features and trained for one product. We rebuild it on a frozen DINOv3
+ViT~\cite{simeoni2025dinov3} and train it once on real defect masks of many products of Real-IAD
+Variety~\cite{zhu2026realiadvariety}; on unseen products this change of features is the largest single gain we observe.
+The threshold problem remains. Fig.~\ref{fig:motivation} shows the problem.
 (i)~On new images of products seen in training, one shared threshold finds 62.8\,\% of the defects at 5\,\% false
 positives and one threshold per product 66.4\,\%; for heads that never saw these products the figures are 41.2 and
 55.5\,\%. Validation on seen products therefore gives no warning.
@@ -34,6 +35,8 @@ products, they set one threshold that needs no target data. They also give the s
 offset between products, which lets a few normal images of a new product, even one, correct its
 offset by shrinkage. Our contributions are:
 \begin{itemize}\setlength\itemsep{0pt}\setlength\parskip{0pt}
+\item a multi-product SuperSimpleNet on frozen DINOv3 features, with a matched comparison of four backbones on
+unseen products;
 \item an analysis showing that a shared threshold that works on seen products fails on unseen ones,
 mostly through an additive offset per product;
 \item U-SSN, a detector whose product-blind heads share one frozen backbone, so that
