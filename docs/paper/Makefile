@@ -8,7 +8,7 @@ FLAGS   := -interaction=nonstopmode -halt-on-error
 MAIN     := main
 REBUTTAL := rebuttal
 
-AUX_EXTS := aux bbl blg log out toc fls fdb_latexmk synctex.gz lof lot nav snm
+AUX_EXTS := aux bbl blg brf log out toc fls fdb_latexmk synctex.gz lof lot nav snm
 
 .PHONY: all main rebuttal quick watch clean distclean help
 
@@ -23,6 +23,7 @@ rebuttal: $(REBUTTAL).pdf
 %.pdf: %.tex main.bib preamble.tex wacv.sty
 	$(LATEX) $(FLAGS) $*.tex
 	-$(BIBTEX) $*
+	$(LATEX) $(FLAGS) $*.tex
 	$(LATEX) $(FLAGS) $*.tex
 	$(LATEX) $(FLAGS) $*.tex
 

@@ -1,0 +1,15 @@
+\section{Conclusion and Limitations}
+\label{sec:conclusion}
+
+We presented a leakage-controlled study of supervised, class-generalizable industrial anomaly detection using \method{}, a 1.93M-parameter discriminative head built on a frozen DINOv3 ViT-S/16 backbone and trained once with real pixel masks across many source products.
+Rather than evaluating on mixed seen/unseen benchmarks or conflating multi-class normal-only training with unseen-product transfer, we established a specimen-grouped protocol separating known-rig unseen products, cross-rig unseen products, independent external datasets, and development benchmarks, alongside explicit supervision-tier controls and $K$-normal-shot threshold calibration.
+\pending{Summarize the finalized quantitative answers to our four research questions (known-rig vs.\ zero-shot VFM outcome, cross-rig limitation, category-diversity vs.\ image-volume driver, contrast-readout calibration trade-off, and single-GPU efficiency) once Phase 2 runs finish.}
+
+\paragraph{Limitations.}
+Several limitations bound the scope of our study and point to clear directions for future work:
+\begin{itemize}[leftmargin=*,nosep]
+    \item \textbf{Acquisition-rig sensitivity:} Supervised discriminative heads trained on one or two imaging set-ups remain sensitive to changes in illumination, camera optics, and background statistics; bridging cross-rig shift without sacrificing lightweight inference remains open.
+    \item \textbf{Logical anomalies and fine scratches:} Operating zero-reference on a $32 \times 32$ patch-16 token grid limits sensitivity both to global logical constraints (missing or misordered parts) and to sub-percent hairline defects; high-resolution multi-scale auxiliary branches or reference conditioning are needed for those regimes.
+    \item \textbf{Aspect-ratio distortion and supervision cost:} Resizing all inputs to a square $512 \times 512$ distorts elongated industrial parts, and our training regime assumes historical pixel masks from the factory's inspection rig rather than purely normal or synthetic data.
+    \item \textbf{Threshold calibration requires target normals:} While anomaly ranking is zero-reference, achieving reliable low-FPR pass/fail decisions on a new SKU still benefits from $K$ target normal images, whose effective sample size is reduced when views come from correlated multi-view specimens.
+\end{itemize}

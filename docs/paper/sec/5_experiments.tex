@@ -1,0 +1,206 @@
+\section{Experiments}
+\label{sec:experiments}
+
+Our experimental evaluation is structured around five questions: (1) known-rig vs.\ cross-rig unseen-product accuracy relative to zero-shot baselines (Sec.~\ref{sec:exp_main}); (2) factor attribution across category diversity, image volume, rig diversity, and frozen backbones (Sec.~\ref{sec:exp_ablations}); (3) the ranking-vs.-calibration trade-off of the contrast readout and $K$-normal-shot thresholding (Sec.~\ref{sec:exp_calibration}); (4) single-GPU deployment efficiency (Sec.~\ref{sec:exp_efficiency}); and (5) development-benchmark behavior and quantitative failure analysis (Sec.~\ref{sec:exp_failures}).
+
+\subsection{Main Comparison: Known-Rig vs.\ Cross-Rig Transfer}
+\label{sec:exp_main}
+
+Table~\ref{tab:main_results} compares \method{} against training-free, synthetic-only, and auxiliary-supervised zero-shot baselines across all final-test tiers: known-rig unseen products (\texttt{T-var} 48 categories and \texttt{R-test} 15 categories for M-VR), same-family cross-rig transfer (\texttt{R-test} for Variety-only M-V), and independent third-party datasets (\texttt{T-ext}: VisA, MPDD, BTAD).
+
+\begin{table*}[t]
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{2.8pt}
+  \begin{tabular}{@{}lllc cccc cccc@{}}
+    \toprule
+    & & & & \multicolumn{4}{c}{\textbf{Known-Rig / Real-IAD Family}} & \multicolumn{4}{c}{\textbf{Independent External (\texttt{T-ext})}} \\
+    \cmidrule(lr){5-8} \cmidrule(lr){9-12}
+    \textbf{Method} & \textbf{Backbone} & \textbf{Source Supervision} & \textbf{Res.}
+      & \multicolumn{2}{c}{\texttt{T-var} (48)} & \multicolumn{2}{c}{\texttt{R-test} (15)}
+      & \textbf{VisA} & \textbf{MPDD} & \textbf{BTAD} & \textbf{Mean} \\
+    & & & & I-AUC & AUPRO & I-AUC & AUPRO & I-AUC & I-AUC & I-AUC & I-AUC \\
+    \midrule
+    \multicolumn{12}{@{}l}{\emph{Training-free \& synthetic-only zero-shot (no real industrial defects)}} \\
+    WinCLIP~\cite{jeong2023winclip}         & CLIP ViT-B/16+ & None (class name)      & 240 & \tbd & \tbd & \tbd & \tbd & \tbd & \tbd & \tbd & \tbd \\
+    AnomalyVFM~\cite{fucka2026anomalyvfm}   & DINOv3 ViT-L   & Synthetic ($\sim$10k)  & 672 & \tbd & \tbd & \tbd & \tbd & \tbd & \tbd & \tbd & \tbd \\
+    AnomalyVFM~\cite{fucka2026anomalyvfm}   & RADIO ViT-L    & Synthetic ($\sim$10k)  & 768 & \tbd & \tbd & \tbd & \tbd & \tbd & \tbd & \tbd & \tbd \\
+    \midrule
+    \multicolumn{12}{@{}l}{\emph{Auxiliary real-mask supervision (matched 1.7k MVTec source)}} \\
+    AnomalyCLIP~\cite{zhou2024anomalyclip}  & CLIP ViT-L/14  & MVTec test (1.7k)      & 518 & \tbd & \tbd & \tbd & \tbd & \tbd & \tbd & \tbd & \tbd \\
+    AdaptCLIP-Zero~\cite{gao2026adaptclip}  & CLIP ViT-L/14  & MVTec test (1.7k)      & 518 & \tbd & \tbd & \tbd & \tbd & \tbd & \tbd & \tbd & \tbd \\
+    \method{}-MVTec (anchor)                & DINOv3 ViT-S   & MVTec test (1.7k)      & 512 & \tbd & \tbd & \tbd & \tbd & \tbd & \tbd & \tbd & \tbd \\
+    \midrule
+    \multicolumn{12}{@{}l}{\emph{Many-product real-mask supervision (ours; 5 reps M-VR, 3 reps M-V)}} \\
+    \method{} (M-V, Variety)                & DINOv3 ViT-S   & \texttt{Src-Var} (92)  & 512 & \tbd & \tbd & \tbd$^\dagger$ & \tbd$^\dagger$ & \tbd & \tbd & \tbd & \tbd \\
+    \method{} (M-VR, two-rig)               & DINOv3 ViT-S   & \texttt{Src-Var}+\texttt{R-dev} (107) & 512 & \tbd & \tbd & \tbd & \tbd & \tbd & \tbd & \tbd & \tbd \\
+    \bottomrule
+  \end{tabular}
+  \caption{Zero-reference unseen-product anomaly detection across known-rig (\texttt{T-var}, \texttt{R-test} for M-VR) and unknown-rig targets ($^\dagger$\texttt{R-test} for M-V; \texttt{T-ext}: VisA, MPDD, BTAD). Supervision regimes differ across blocks and are stated explicitly per row; \method{}-MVTec provides a data-access-matched anchor against CLIP baselines. All metrics are computed on identical official test manifests with $256^2$ map evaluation. \pending{Fill with frozen Phase 2 replicate means $\pm$ SD, plus paired Wilcoxon $p$-values and 95\% bootstrap CIs in text.}}
+  \label{tab:main_results}
+\end{table*}
+
+\paragraph{Known-rig transfer vs.\ zero-shot VFMs.}
+\pending{Discuss paired comparison of M-VR against AnomalyVFM-RADIO and AnomalyCLIP on the 63 unseen known-rig categories (\texttt{T-var} + \texttt{R-test}): report mean difference, 95\% hierarchical bootstrap CI, win/loss count, Wilcoxon $p$-value, pixel AP/AUPRO, and subset check excluding sibling product families in \texttt{T-var}.}
+
+\paragraph{Cross-rig degradation and external transfer.}
+\pending{Discuss M-V on \texttt{R-test} (same dataset family, unseen acquisition rig) and both M-V and M-VR on VisA, MPDD, and BTAD (with and without name-overlap categories \texttt{pcb1--4} and \texttt{connector}). Quantify whether adding a second source rig (\texttt{R-dev}) improves third-party transfer or leaves the cross-rig gap intact, and compare \method{}-MVTec against AnomalyCLIP/AdaptCLIP-Zero at matched source data.}
+
+\subsection{Factor Attribution and Architectural Ablations}
+\label{sec:exp_ablations}
+
+To separate what drives unseen-product transfer---category diversity, total image volume, rig diversity, or frozen feature quality---Table~\ref{tab:ablations} reports controlled internal ablations where every arm within a group uses identical optimization steps, $E=4$ epochs, and the same MultiStepLR schedule (3 replicates per arm).
+
+\begin{table*}[t]
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{6pt}
+  \begin{tabular}{llcccc}
+    \toprule
+    \textbf{Group} & \textbf{Configuration} & \textbf{\texttt{T-var} I-AUC} & \textbf{\texttt{R-test} I-AUC} & \textbf{\texttt{T-ext} I-AUC} & \textbf{\texttt{T-var} P-AP} \\
+    \midrule
+    \multirow{3}{*}{(a) Category count (fixed 16k img)}
+      & 15 Variety categories  & \tbd & \tbd & \tbd & \tbd \\
+      & 45 Variety categories  & \tbd & \tbd & \tbd & \tbd \\
+      & 92 Variety categories  & \tbd & \tbd & \tbd & \tbd \\
+    \midrule
+    \multirow{3}{*}{(b) Image volume (fixed 92 cat)}
+      & 16k images             & \tbd & \tbd & \tbd & \tbd \\
+      & 64k images             & \tbd & \tbd & \tbd & \tbd \\
+      & Full (\texttt{Src-Var}) & \tbd & \tbd & \tbd & \tbd \\
+    \midrule
+    \multirow{3}{*}{(c) Rig diversity (fixed budget)}
+      & Variety only           & \tbd & \tbd & \tbd & \tbd \\
+      & Real-IAD only          & \tbd & \tbd & \tbd & \tbd \\
+      & Variety + Real-IAD     & \tbd & \tbd & \tbd & \tbd \\
+    \midrule
+    \multirow{3}{*}{(d) Frozen backbone (matched $32^2$)}
+      & WideResNet-50~\cite{zagoruyko2016wrn} & \tbd & \tbd & \tbd & \tbd \\
+      & DINOv2 ViT-S/14~\cite{oquab2024dinov2} & \tbd & \tbd & \tbd & \tbd \\
+      & DINOv3 ViT-S/16~\cite{simeoni2025dinov3} & \tbd & \tbd & \tbd & \tbd \\
+    \midrule
+    \multirow{2}{*}{(e) Head resolution}
+      & $64\times 64$ (\texttt{upsample=on})  & \tbd & \tbd & \tbd & \tbd \\
+      & $32\times 32$ (\texttt{upsample=off}) & \tbd & \tbd & \tbd & \tbd \\
+    \bottomrule
+  \end{tabular}
+  \caption{Controlled factor-attribution ablations (3 replicates each, mean $\pm$ SD to be reported). Within each block, optimization steps and learning-rate schedules are held strictly constant. Backbone comparison (d) matches the spatial token/feature grid ($32\times 32$: 512\,px for ViT-S/16 and WRN50 layer3, 448\,px for ViT-S/14), 384-d bottleneck, head, and data.}
+  \label{tab:ablations}
+\end{table*}
+
+\paragraph{Category diversity vs.\ image volume.}
+\pending{Report and contrast blocks (a) and (b) of Table~\ref{tab:ablations}: quantify how much of the gain comes from scaling category count at a fixed 16k-image budget versus scaling image volume at a fixed category set, and discuss practical implications for industrial data collection.}
+
+\paragraph{Rig diversity, frozen backbone, and spatial grid.}
+\pending{Report blocks (c)--(e): quantify how mixing rigs trades off known-rig vs.\ cross-rig accuracy; separate DINOv3 vs.\ DINOv2 vs.\ WideResNet-50 without resolution/head confounds; and evaluate whether removing the $2\times$ ViT feature upsample reduces head GFLOPs by $\sim 4\times$ at negligible accuracy loss.}
+
+\subsection{Contrast Readout and \texorpdfstring{$K$}{K}-Normal Calibration}
+\label{sec:exp_calibration}
+
+Table~\ref{tab:readout_factorial} isolates the $2 \times 2$ factorial of score readout (\texttt{abs} vs.\ \texttt{contrast}) and the three calibration losses ($\cL_{\text{img}}^{\text{bal}}, \cL_{\text{var}}, \cL_{\text{flat}}$) on unseen products, measuring both per-category ranking and cross-product score alignment.
+Figure~\ref{fig:calibration} then evaluates practical pass/fail thresholding using either a single global source threshold or $K \in \{5, 10, 20, 30, 60\}$ target train-normal images across 20 random calibration draws.
+
+\begin{table}[t]
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{@{}cc cccc@{}}
+    \toprule
+    \textbf{Readout} & \textbf{Cal.} & \textbf{Per-Cat} & \textbf{Bal.\ Pooled} & $\mathbf{SD_{\text{norm}}}$ & \textbf{Global} \\
+    & \textbf{Loss} & I-AUC $\uparrow$ & I-AUC $\uparrow$ & $\downarrow$ & Rec.@5\% $\uparrow$ \\
+    \midrule
+    \texttt{abs}      & --          & \tbd & \tbd & \tbd & \tbd \\
+    \texttt{abs}      & \checkmark  & \tbd & \tbd & \tbd & \tbd \\
+    \texttt{contrast} & --          & \tbd & \tbd & \tbd & \tbd \\
+    \texttt{contrast} & \checkmark  & \tbd & \tbd & \tbd & \tbd \\
+    \bottomrule
+  \end{tabular}
+  \caption{$2\times 2$ factorial of image-score readout and calibration losses on unseen products (\texttt{T-var} + \texttt{R-test}, 3 replicates). We separate per-category ranking (I-AUC) from cross-product score consistency (category-balanced pooled I-AUC, across-category normal-score SD, and global-threshold recall using \texttt{S-val} normals). \pending{Populate from Phase 2 factorial runs.}}
+  \label{tab:readout_factorial}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \fbox{\parbox[c][1.9in][c]{0.94\linewidth}{\centering
+    \textbf{Figure Placeholder: $K$-Normal-Shot Calibration Curves}\\
+    Left: Recall at realized FPR $\le 1\%$ / $\le 5\%$ vs.\ $K \in \{5,10,20,30,60\}$\\
+    Right: Realized test FPR vs.\ conformal $1/(K+1)$ bound\\
+    Comparing global \texttt{S-val} threshold, parametric $\hat{\mu}_K + k\hat{\sigma}_K$, and conformal max across \texttt{abs} vs.\ \texttt{contrast} (20 random draws).
+  }}
+  \caption{$K$-normal-shot operating points on unseen products using the deployed statistic $C$ (Eq.~\ref{eq:deployed_score}). \pending{Generate plot from Phase 2 random-draw calibration runs.}}
+  \label{fig:calibration}
+\end{figure}
+
+\pending{Analyze whether \texttt{contrast} + calibration losses produces a strict win or a ranking-vs.-calibration trade-off (e.g., trading a small drop in per-category I-AUROC for lower $\text{SD}_{\text{norm}}$ and narrower global-vs.-calibrated gap), and state the practical recommendation for when $K$ target normals are available vs.\ unavailable.}
+
+\subsection{Inference Efficiency and Deployment Footprint}
+\label{sec:exp_efficiency}
+
+Table~\ref{tab:efficiency} profiles parameter count, compute (GFLOPs), single-image latency (median and p95 at batch~1), batch-16 throughput, and peak GPU memory for \method{} and every evaluated baseline on a single 16\,GB GPU under identical timing conditions (200 warm-up iterations followed by 1,000 timed iterations, reported separately for FP32 and FP16).
+
+\begin{table*}[t]
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{6pt}
+  \begin{tabular}{lccccccc}
+    \toprule
+    \textbf{Method} & \textbf{Res.} & \textbf{Total (M)} & \textbf{Train. (M)} & \textbf{GFLOPs} & \textbf{Lat.\ (ms, B=1)} & \textbf{FPS (B=16)} & \textbf{VRAM (GB)} \\
+    \midrule
+    WinCLIP~\cite{jeong2023winclip}         & 240 & \tbd & 0.00 & \tbd & \tbd & \tbd & \tbd \\
+    AnomalyCLIP~\cite{zhou2024anomalyclip}  & 518 & \tbd & \tbd & \tbd & \tbd & \tbd & \tbd \\
+    AdaptCLIP-Zero~\cite{gao2026adaptclip}  & 518 & \tbd & \tbd & \tbd & \tbd & \tbd & \tbd \\
+    AnomalyVFM-RADIO~\cite{fucka2026anomalyvfm} & 768 & \tbd & \tbd & \tbd & \tbd & \tbd & \tbd \\
+    AnomalyVFM-DINOv3~\cite{fucka2026anomalyvfm} & 672 & \tbd & \tbd & \tbd & \tbd & \tbd & \tbd \\
+    \midrule
+    \method{} ($64^2$ head)                 & 512 & 21.74 & 1.93 & 56.7 & \tbd & \tbd & \tbd \\
+    \method{} ($32^2$ head)                 & 512 & 21.74 & 1.93 & \tbd & \tbd & \tbd & \tbd \\
+    \bottomrule
+  \end{tabular}
+  \caption{Single-GPU deployment cost profiled at FP16 (FP32 in supplement). \method{} parameter counts (19.81M frozen DINOv3 ViT-S/16 + 1.93M trainable heads) and $64^2$ GFLOPs (40.7G backbone + 16.1G head; 56.7G total due to rounding) are exact architectural measurements; all runtime and baseline columns are \pending{to be measured on one shared GPU}.}
+  \label{tab:efficiency}
+\end{table*}
+
+\pending{Summarize the accuracy--latency Pareto position of \method{} vs.\ ViT-L zero-shot baselines, and note checkpoint storage size ($\sim$7.7\,MB for trainable heads only).}
+
+\subsection{Development Benchmarks and Failure Analysis}
+\label{sec:exp_failures}
+
+For completeness and diagnostic transparency, Table~\ref{tab:dev_benchmarks} reports frozen-checkpoint performance on the three development benchmarks (\texttt{D-ext}: MVTec AD, MVTec LOCO, and MVTec AD 2 \texttt{test\_public}), explicitly marked as non-independent targets because they were consulted during earlier development.
+
+\begin{table}[t]
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{lcccc}
+    \toprule
+    \textbf{Development Benchmark} & \textbf{\#Cat} & \textbf{I-AUC} & \textbf{P-AUC} & \textbf{AUPRO} \\
+    \midrule
+    MVTec AD~\cite{bergmann2019mvtec} (dev)           & 15 & \tbd & \tbd & \tbd \\
+    MVTec LOCO~\cite{bergmann2022loco} -- Structural  & 5  & \tbd & \tbd & \tbd \\
+    MVTec LOCO~\cite{bergmann2022loco} -- Logical     & 5  & \tbd & \tbd & \tbd \\
+    MVTec AD 2~\cite{heckler2025mvtecad2} (public)    & 8  & \tbd & \tbd & \tbd \\
+    \bottomrule
+  \end{tabular}
+  \caption{Performance of frozen \method{} (M-VR) on development benchmarks (\texttt{D-ext}). Shown for diagnostic context only; excluded from final-test hypothesis claims.}
+  \label{tab:dev_benchmarks}
+\end{table}
+
+We further group per-image errors across four systematic failure modes (to be visualized alongside qualitative heatmaps in Fig.~\ref{fig:failures}):
+\begin{enumerate}[leftmargin=*,nosep]
+    \item \textbf{Defect size stratification:} Miss rates and localization precision binned by ground-truth defect area ($< 0.5\%$, $0.5\text{--}2\%$, $> 2\%$ of image area), diagnosing the spatial resolution floor of a $32 \times 32$ patch-16 ViT token grid on hairline scratches.
+    \item \textbf{Structural vs.\ logical anomalies:} Performance split on MVTec LOCO, testing whether a local discriminative head without reference images can detect missing/misplaced global components (logical anomalies) vs.\ local surface flaws (structural anomalies).
+    \item \textbf{Cross-rig lighting and aspect-ratio shifts:} Error patterns on MVTec AD 2 lighting shifts and non-square parts distorted by square $512 \times 512$ resizing.
+    \item \textbf{Per-category outliers:} Identifying the worst-performing unseen categories in \texttt{T-var} and \texttt{T-ext} and inspecting normal-score histograms to diagnose background/texture saturation.
+\end{enumerate}
+
+\begin{figure}[t]
+  \centering
+  \fbox{\parbox[c][1.7in][c]{0.94\linewidth}{\centering
+    \textbf{Figure Placeholder: Qualitative Successes \& Failure Modes}\\
+    Grid showing input image, GT mask, \method{} anomaly map, and AnomalyVFM map across:\\
+    (a) Known-rig unseen product hit, (b) Tiny scratch ($<0.5\%$ area) miss,\\
+    (c) Cross-rig false positive, (d) Logical anomaly miss (MVTec LOCO).
+  }}
+  \caption{Qualitative comparison and failure-mode visualization using the median-validation replicate of \method{}. \pending{Insert qualitative grid after final-test evaluation.}}
+  \label{fig:failures}
+\end{figure}

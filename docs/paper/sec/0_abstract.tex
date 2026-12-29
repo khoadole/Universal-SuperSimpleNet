@@ -1,7 +1,9 @@
 \begin{abstract}
-The ABSTRACT is to be in fully justified italicized text, at the top of the left-hand column, below the author and affiliation information.
-Use the word ``Abstract'' as the title, in 12-point Times, boldface type, centered relative to the column, initially capitalized.
-The abstract is to be in 10-point, single-spaced type.
-Leave two blank lines after the Abstract, then begin the main text.
-Look at previous \confName\ abstracts to get a feel for style and length.
+Deploying visual defect inspection across fast-changing industrial product lines requires models that generalize to unseen products without per-product retraining or heavy inference cost.
+Recent zero-shot anomaly detectors adapt large vision-language or vision foundation models (typically ViT-L backbones) using synthetic defects or small auxiliary benchmarks, whereas factories with established inspection rigs often accumulate large archives of real pixel-annotated defects across dozens of past products.
+In this paper, we present a leakage-controlled empirical study of \emph{supervised, class-generalizable discriminative anomaly detection}: we attach a lightweight SuperSimpleNet-style head (1.93M trainable parameters) to a frozen DINOv3 ViT-S/16 backbone (19.81M frozen parameters), train a single checkpoint once with real pixel masks across many source products, and evaluate it without reference images on unseen products.
+
+We study four practical questions governing deployment: (i) whether supervised many-product training outperforms zero-shot foundation detectors on unseen products captured under a \emph{known} imaging set-up, and how far performance drops under an \emph{unknown} imaging set-up; (ii) whether generalization is driven primarily by source category diversity or by total training image volume under controlled step budgets; (iii) whether a within-image contrast readout paired with cross-product score-calibration losses narrows normal-score spread across unseen products for global and $K$-normal-shot thresholding; and (iv) how the resulting model compares in accuracy and single-GPU efficiency against zero-shot baselines and alternative frozen backbones.
+Using a specimen-grouped, leakage-checked split across Real-IAD Variety, Real-IAD, and independent external benchmarks (VisA, MPDD, BTAD), our results quantify \pending{headline known-rig AUROC vs.\ AnomalyVFM/AnomalyCLIP, cross-rig gap, scaling driver, and latency/memory summary}.
+Code, split manifests, and evaluation scripts will be released upon publication.
 \end{abstract}
