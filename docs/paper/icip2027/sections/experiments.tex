@@ -1,0 +1,104 @@
+\section{Experiments}
+\label{sec:exp}
+
+\textbf{Data.} Real-IAD Variety~\cite{zhu2026realiadvariety} has 160 products. We train on 92, keep 20 as
+a held-out calibration set, and lock \nTvar{} test products. The method was developed on 40 products (the 20 calibration products and 20 that later joined the 92) and
+frozen, with two registered tests, before any locked product was scored. Other imaging set-ups are 15 locked products
+of Real-IAD~\cite{wang2024realiad}, VisA~\cite{zou2022visa}, BTAD~\cite{mishra2021btad} and MVTec
+AD~\cite{bergmann2019mvtec}; earlier pilots had used MVTec AD, so it is not a blind test.
+
+\textbf{Metrics.} All are macro averages over products. SR@5 is the recall at the single threshold that gives
+5\,\% macro FPR on the test products, so it measures how comparable scores are across products; ``per product''
+gives each product its own 5\,\% threshold. Both use test labels. For a threshold frozen on source data we report
+the realised FPR and recall, and the 90th percentile and maximum of FPR over products. We use
+three seeds and 95\,\% bootstrap intervals over products.
+
+\textbf{Training.} $K{=}4$, 4 epochs, batch 16, all normal images and masked defects of the
+source products. All heads of a run see the same batches. The baseline ``SSN head'' is
+SuperSimpleNet's head and loss on the same frozen features, trained on the same images.
+AnomalyVFM~\cite{fucka2026anomalyvfm} and AnomalyCLIP~\cite{zhou2024anomalyclip} use released weights,
+which were not trained on Variety; they are references, not matched baselines.
+
+\begin{table}[t]
+\centering\caption{Ranking on \nTvar{} locked products (\%, mean{\tiny$\pm$}SD of 3 seeds).
+``Per product'' is an oracle.}\label{tab:rank}\vspace{2pt}
+\setlength\tabcolsep{3pt}\footnotesize
+\begin{tabular}{@{}lcccc@{}}\toprule
+ & AUROC & SR@5 & Per prod. & Pixel AP\\\midrule
+\tabrows{ranking}\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Shared-threshold recall (Table~\ref{tab:rank}).} The registered comparison of U-SSN-B with the SSN head
+gives +\N{tvar.tests.C1.0} points of SR@5 (interval [\N{tvar.tests.C1.1}, \N{tvar.tests.C1.2}]), positive for all
+seeds, while AUROC changes by +\N{tvar.tests.AUROC.0} ([\N{tvar.tests.AUROC.1}, \N{tvar.tests.AUROC.2}]).
+The gain is modest, and about two thirds of it comes from the calibration losses. The step from there to the blind
+heads is within seed variation; their purpose is the threshold, not the ranking.
+
+\begin{table}[t]
+\centering\caption{Frozen 5\,\% thresholds by source, \nTvar{} locked products (\%). P90 and Max are over the FPR
+of products.}\label{tab:thr}\vspace{2pt}
+\setlength\tabcolsep{3pt}\footnotesize
+\begin{tabular}{@{}llcccc@{}}\toprule
+Detector & Threshold from & FPR & Recall & P90 & Max\\\midrule
+\tabrows{threshold}\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Thresholds without target data (Table~\ref{tab:thr}).} A threshold from products the heads were trained on
+realises \N{tvar.ussn-B.seen.fpr}\,\% FPR instead of 5\,\%; blind scores give \N{tvar.ussn-B.blind.fpr}\,\%. This
+is the second registered test (difference in $|\mathrm{FPR}-5\,\%|$: \N{tvar.tests.C2.0} points
+[\N{tvar.tests.C2.1}, \N{tvar.tests.C2.2}]).
+The seen-product scores come from training images, so this gap mixes familiarity with the product and
+memorised images. In development runs, where most images were left out of training, unseen specimens of seen products
+still gave 18--19\,\%.
+%POSTHOC-C2: replace the last sentence by the FINAL-BH result%
+The blind threshold is conservative. Part of the reason is that it is set on single heads while the mean of $K$
+heads, whose scores spread less, is deployed. Setting aside 20 products instead is closer to 5\,\% on average for
+U-SSN-B (\N{tvar.ussn-B.cal.fpr}\,\%) and finds more defects, but its worst product reaches \N{tvar.ussn-B.cal.worst}\,\%
+FPR against \N{tvar.ussn-B.blind.worst}\,\%, and those products are lost for training.
+
+\begin{figure}[t]
+\centering\includegraphics[width=\linewidth]{figures/shots}\vspace{-6pt}
+\caption{Adapting to a locked product with $n$ normal images at a 5\,\% target. Solid: our shrinkage rule with source
+scores; dotted: a Gaussian threshold from the target images alone, whose macro FPR for $n{=}5$ is
+\N{tvar.ussn-B.target5.fpr}\,\% (U-SSN-B).}\label{fig:shots}
+\end{figure}
+
+\textbf{Few normal images (Fig.~\ref{fig:shots}).} With $n=1$, 5 and 20 images U-SSN-B reaches a recall of
+\N{tvar.ussn-B.n1.recall}, \N{tvar.ussn-B.n5.recall} and \N{tvar.ussn-B.n20.recall}\,\% at a realised FPR of
+\N{tvar.ussn-B.n1.fpr}, \N{tvar.ussn-B.n5.fpr} and \N{tvar.ussn-B.n20.fpr}\,\%. Five target images alone, without
+source scores, give a higher recall but miss the target FPR by more than a factor of two. The rule needs only
+scores, so it also applies to a released detector: AnomalyVFM goes from \N{tvar.vfm.n0.recall}\,\% recall and a worst
+product at \N{tvar.vfm.n0.worst}\,\% FPR to \N{tvar.vfm.n5.recall}\,\% and \N{tvar.vfm.n5.worst}\,\% with $n=5$.
+
+\begin{table}[t]
+\centering\caption{Matched heads on four frozen backbones (\%): 40 unseen development products, 16k training images,
+3 seeds.}\label{tab:bb}\vspace{2pt}
+\setlength\tabcolsep{3pt}\footnotesize
+\begin{tabular}{@{}lcccccc@{}}\toprule
+ & \multicolumn{3}{c}{SSN head} & \multicolumn{3}{c}{U-SSN}\\\cmidrule(lr){2-4}\cmidrule(l){5-7}
+ & AUROC & SR@5 & P-AP & AUROC & SR@5 & P-AP\\\midrule
+\tabrows{backbone}\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Backbone (Table~\ref{tab:bb}).} The features matter more than our losses. Replacing the WideResNet-50~\cite{zagoruyko2016wrn} features
+that SuperSimpleNet was designed for with DINOv3 ViT-B raises SR@5 of the same head by about ten points on unseen
+products. Our training helps only on the transformer features; on WideResNet-50 it does not raise SR@5.
+
+\begin{table*}[t]
+\centering\caption{Other imaging set-ups (\%). SR@5 uses test labels; ``$n{=}5$'' is the realised FPR/recall of the
+frozen source rule with five normal images.}\label{tab:transfer}\vspace{2pt}
+\setlength\tabcolsep{4pt}\footnotesize
+\begin{tabular}{@{}lcccccccccccc@{}}\toprule
+ & \multicolumn{3}{c}{Real-IAD (15 products)} & \multicolumn{3}{c}{VisA} & \multicolumn{3}{c}{BTAD (3 products)} & \multicolumn{3}{c}{MVTec AD}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}\cmidrule(l){11-13}
+ & AUROC & SR@5 & $n{=}5$ & AUROC & SR@5 & $n{=}5$ & AUROC & SR@5 & $n{=}5$ & AUROC & SR@5 & $n{=}5$\\\midrule
+\tabrows{transfer}\bottomrule
+\end{tabular}
+\end{table*}
+
+\textbf{Other set-ups (Table~\ref{tab:transfer}).} AnomalyVFM has the higher AUROC on all four sets. Training on
+one camera set-up does not replace a broad foundation model when the set-up changes. The source rule keeps the
+FPR of U-SSN-B below 5\,\% on all four with $n=5$, at the price of recall.

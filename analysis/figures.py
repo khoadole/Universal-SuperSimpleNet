@@ -1,7 +1,9 @@
 """Paper figures from saved scores (vector PDF, 86 mm columns).
 
     python analysis/figures.py motivation <src.npz> <ev.npz> <vfm.npz> <run> <prefix> <out.pdf>
+    python analysis/figures.py shots results/final/tvar.json <out.pdf>
 """
+import json
 import os
 import sys
 from pathlib import Path
@@ -37,7 +39,7 @@ def bands(ax, normals, colour, thr, title):
 def motivation(src, ev, vfm, run, prefix, out):
     s, d, v = Scores(src), Scores(ev), Scores(vfm)
     r = Replicate(s, d, run, prefix)
-    fig, ax = plt.subplots(1, 3, figsize=(7.0, 1.65), gridspec_kw={"width_ratios": [1, 1, 0.95], "wspace": 0.32})
+    fig, ax = plt.subplots(1, 3, figsize=(7.0, 1.65), gridspec_kw={"width_ratios": [1, 1, 0.95], "wspace": 0.42})
     ts = pooled_threshold(r.seen, 0.05)
     tb = pooled_threshold(r.blind, 0.05)
     bands(ax[0], r.seen, GREY, ts, "(a) head has seen the product")
@@ -49,14 +51,32 @@ def motivation(src, ev, vfm, run, prefix, out):
     ax[0].set_ylabel("score of normal images")
     ax[0].text(2, ts + .03, "5 % threshold", fontsize=6)
     ax[1].text(2, tb + .03, "5 % threshold", fontsize=6)
-    off = lambda sc, j: np.array([sc.logit[(sc.category == c) & (sc.label == 0)][:, j].mean() for c in v.cats])  # noqa: E731
-    a, b = off(d, r.dev_heads).copy() if False else np.array([r.deploy[(d.category == c) & (d.label == 0)].mean() for c in v.cats]), off(v, 0)
+    a = np.array([r.deploy[(d.category == c) & (d.label == 0)].mean() for c in v.cats])
+    b = np.array([v.logit[(v.category == c) & (v.label == 0), 0].mean() for c in v.cats])
     ax[2].scatter(a, b, s=7, color=ORANGE, lw=0)
-    ax[2].set_xlabel("our mean normal score")
-    ax[2].set_ylabel("AnomalyVFM mean normal score")
+    ax[2].set_xlabel("mean normal score, ours")
+    ax[2].set_ylabel("AnomalyVFM", labelpad=1)
     ax[2].set_title(f"(c) unseen products, r = {np.corrcoef(a, b)[0, 1]:.2f}", fontsize=7, pad=2)
     fig.savefig(out, bbox_inches="tight", pad_inches=0.01)
     print("seen threshold", ts, "blind threshold", tb, "r", np.corrcoef(a, b)[0, 1])
+
+
+def shots(path, out):
+    """Realised FPR, worst product and recall against the number n of normal target images."""
+    r = json.loads(Path(path).read_text())
+    ns = [0, 1, 2, 5, 10, 20]
+    fig, ax = plt.subplots(1, 2, figsize=(3.39, 1.45), gridspec_kw={"wspace": 0.42})
+    for n, c, l in (("ussn-B", BLUE, "U-SSN-B"), ("vfm", ORANGE, "AnomalyVFM")):
+        for a, k in zip(ax, ("worst", "recall")):
+            a.plot(range(6), [100 * r[n][f"n{i}"][k] for i in ns], color=c, lw=1, marker="o", ms=2.5, label=l)
+            a.plot([3, 4, 5], [100 * r[n][f"target{i}"][k] for i in ns[3:]], color=c, lw=0.8, ls=":", marker="x", ms=3)
+    for a, t in zip(ax, ("FPR of the worst product (%)", "macro recall (%)")):
+        a.set_xticks(range(6), ns)
+        a.set_xlabel("normal target images $n$")
+        a.set_title(t, fontsize=7, pad=3)
+        a.set_ylim(0)
+    ax[0].legend(frameon=False, fontsize=6, handlelength=1.5)
+    fig.savefig(out, bbox_inches="tight", pad_inches=0.01)
 
 
 if __name__ == "__main__":

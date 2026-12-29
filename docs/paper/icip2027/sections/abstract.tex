@@ -1,0 +1,18 @@
+\begin{abstract}
+Anomaly detectors for unseen products are compared by ranking metrics, but a production line needs a
+decision threshold. We study supervised detection with one threshold shared by all products and set
+without images of the new ones. On products seen in training, a shared threshold works almost as well as
+one threshold per product; on unseen products it fails, mostly through one additive score offset per
+product, and validation on seen products does not show it. We train $K$ \emph{product-blind} heads
+together on one frozen backbone, each ignoring one fold of the training products. Their out-of-fold
+scores show how unseen products behave and give a source-only threshold and a shrinkage rule that
+corrects the offset from a few normal images. On \nTvar{} products locked until the method was frozen,
+training with calibration losses and blind heads raises recall at 5\,\% false positives from
+\N{tvar.abs-B.sr}\,\% to \N{tvar.ussn-B.sr}\,\%. The source-only threshold realises
+\N{tvar.ussn-B.blind.fpr}\,\% false positives, below its 5\,\% target; one normal image raises
+its recall from \N{tvar.ussn-B.n0.recall}\,\% to \N{tvar.ussn-B.n1.recall}\,\% and five to
+\N{tvar.ussn-B.n5.recall}\,\%. On other imaging set-ups a zero-shot foundation model still ranks better.
+\end{abstract}
+\begin{keywords}
+Anomaly detection, industrial inspection, threshold transfer, calibration, domain generalization
+\end{keywords}

@@ -1,6 +1,12 @@
 \section{Method}
 \label{sec:method}
 
+\begin{figure*}[t]
+\centering\input{figures/overview}
+\caption{U-SSN. $K$ heads share one frozen backbone; head $h_k$ never trains on fold $k$. Its scores on fold $k$ are
+blind and calibrate the detector for products that no head has seen.}\label{fig:overview}
+\end{figure*}
+
 \textbf{Problem.} A detector gives an image $x$ a score $s(x)$ and flags it if $s(x)>t$. Training
 data are images with masks from source products $\mathcal{C}$. A test product $c\notin\mathcal{C}$
 comes with no label, no identity and, by default, no reference image. We want $t$, chosen from
