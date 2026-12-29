@@ -63,61 +63,81 @@ class CLIPAcc(PixelAcc):
 class AnomalyVFMModel:
     acc = VFMAcc
 
-    def __init__(self, repo, manifest):
+    def __init__(self, repo, manifest, weights=()):
+        assert not weights
         sys.path.insert(0, repo)
         from hf_model import AnomalyVFM
         self.net = AnomalyVFM.from_pretrained("MaticFuc/anomalyvfm_radio").cuda().eval()
         self.net.predictor.float()
-        self.tf, self.name = self.net.model.get_img_transform(), "AnomalyVFM/radio"
+        self.tf, self.names = self.net.model.get_img_transform(), ["AnomalyVFM/radio"]
 
     def __call__(self, x):
         with torch.autocast("cuda", dtype=torch.bfloat16):
             summ, f = self.net.model(x)
             m, _ = self.net.decoder(f.permute(0, 2, 1).reshape(len(x), -1, self.net.feat_size, self.net.feat_size))
-        return self.net.predictor(summ.float()).reshape(-1), m, m     # logits in full precision
+        return [(self.net.predictor(summ.float()).reshape(-1), m, m)]     # logits in full precision
+
+
+def load_anomalyclip(repo):
+    """(library, CLIP on the GPU, function that makes a new prompt learner) from the official code."""
+    import types
+    import packaging.version
+    import pkg_resources
+    pkg_resources.packaging = types.SimpleNamespace(version=packaging.version)
+    sys.modules.setdefault("thop", types.SimpleNamespace(profile=None))   # imported, never used
+    sys.path.insert(0, repo)
+    import AnomalyCLIP_lib
+    from AnomalyCLIP_lib import model_load
+    from prompt_ensemble import AnomalyCLIP_PromptLearner
+    par = {"Prompt_length": 12, "learnabel_text_embedding_depth": 9, "learnabel_text_embedding_length": 4}
+    cache, orig = str(Path(repo) / "clip_cache"), model_load._download
+    model_load._download = lambda url, cache_dir=None: orig(url, cache)
+    net, _ = AnomalyCLIP_lib.load("ViT-L/14@336px", device="cuda", design_details=par)
+    net.eval()
+
+    def learner(state=None):
+        out = AnomalyCLIP_PromptLearner(net.to("cpu"), par)
+        if state is not None:
+            out.load_state_dict(state)
+        net.cuda()
+        return out.cuda()
+    return AnomalyCLIP_lib, net, learner
+
+
+def text_features(net, learner):
+    t = net.encode_text_learn(*learner(cls_id=None)).float()
+    t = torch.stack(torch.chunk(t, 2, 0), 1)
+    return t / t.norm(dim=-1, keepdim=True)
 
 
 class AnomalyCLIPModel:
     acc = CLIPAcc
 
-    def __init__(self, repo, manifest):
+    def __init__(self, repo, manifest, weights=()):
         import types
-        import packaging.version
-        import pkg_resources
-        pkg_resources.packaging = types.SimpleNamespace(version=packaging.version)
-        sys.modules.setdefault("thop", types.SimpleNamespace(profile=None))   # imported, never used
-        sys.path.insert(0, repo)
-        import AnomalyCLIP_lib
-        from AnomalyCLIP_lib import model_load
-        from prompt_ensemble import AnomalyCLIP_PromptLearner
+        self.size = 518
+        self.lib, self.net, learner = load_anomalyclip(repo)
         from utils import get_transform
-        self.lib, self.size = AnomalyCLIP_lib, 518
-        par = {"Prompt_length": 12, "learnabel_text_embedding_depth": 9, "learnabel_text_embedding_length": 4}
-        cache = str(Path(repo) / "clip_cache")
-        orig = model_load._download
-        model_load._download = lambda url, cache_dir=None: orig(url, cache)
-        net, _ = AnomalyCLIP_lib.load("ViT-L/14@336px", device="cuda", design_details=par)
-        net.eval()
-        learner = AnomalyCLIP_PromptLearner(net.to("cpu"), par)
         ck = "9_12_4_multiscale" if manifest.startswith("mvtec") else "9_12_4_multiscale_visa"
-        learner.load_state_dict(torch.load(f"{repo}/checkpoints/{ck}/epoch_15.pth", map_location="cpu")["prompt_learner"])
-        learner.cuda(), net.cuda()
-        net.visual.DAPM_replace(DPAM_layer=20)
-        t = net.encode_text_learn(*learner(cls_id=None)).float()
-        t = torch.stack(torch.chunk(t, 2, 0), 1)
-        self.text, self.net = t / t.norm(dim=-1, keepdim=True), net
+        weights = weights or [f"{repo}/checkpoints/{ck}/epoch_15.pth"]
+        L = [learner(torch.load(w, map_location="cpu")["prompt_learner"]) for w in weights]
+        self.net.visual.DAPM_replace(DPAM_layer=20)
+        self.text = [text_features(self.net, x) for x in L]
         self.tf = get_transform(types.SimpleNamespace(image_size=self.size))[0]
-        self.name = f"AnomalyCLIP/{ck}"
+        self.names = [f"AnomalyCLIP/{Path(w).parent.name}" for w in weights]
 
     def __call__(self, x):
         g, patches = self.net.encode_image(x, [24], DPAM_layer=20)
         g = g / g.norm(dim=-1, keepdim=True)
-        sim = (g.float() @ self.text[0].T) / 0.07
         p = patches[0] / patches[0].norm(dim=-1, keepdim=True)
-        s, _ = self.lib.compute_similarity(p, self.text[0])
-        m = self.lib.get_similarity_map(s[:, 1:], self.size)
-        m = ((m[..., 1] + 1 - m[..., 0]) / 2)[:, None]
-        return sim[:, 1] - sim[:, 0], torch.logit(m.float().clamp(1e-6, 1 - 1e-6)), m
+        out = []
+        for text in self.text:
+            sim = (g.float() @ text[0].T) / 0.07
+            s, _ = self.lib.compute_similarity(p, text[0])
+            m = self.lib.get_similarity_map(s[:, 1:], self.size)
+            m = ((m[..., 1] + 1 - m[..., 0]) / 2)[:, None]
+            out.append((sim[:, 1] - sim[:, 0], torch.logit(m.float().clamp(1e-6, 1 - 1e-6)), m))
+        return out
 
 
 @torch.no_grad()
@@ -131,6 +151,7 @@ def main():
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--out", required=True)
     ap.add_argument("--target", default="", help="use the weights meant for this dataset (source scores for MVTec thresholds)")
+    ap.add_argument("--weights", nargs="*", default=[], help="own AnomalyCLIP prompt learners, scored in one pass")
     ap.add_argument("--per-category", type=int, default=0, help="even subsample per category and label")
     ap.add_argument("--batch", type=int, default=8)
     ap.add_argument("--workers", type=int, default=20)
@@ -151,26 +172,26 @@ def main():
     if a.limit:
         items = items[:: max(1, len(items) // a.limit)][:a.limit]
     t0 = time.time()
-    net = {"anomalyvfm": AnomalyVFMModel, "anomalyclip": AnomalyCLIPModel}[a.model](a.repo, a.target or a.manifest)
+    net = {"anomalyvfm": AnomalyVFMModel, "anomalyclip": AnomalyCLIPModel}[a.model](a.repo, a.target or a.manifest, a.weights)
     dl = torch.utils.data.DataLoader(RawDataset(items, a.raw, net.tf), a.batch, num_workers=a.workers, pin_memory=True)
     n = len(items)
-    logit, stats, acc = np.zeros((n, 1), np.float32), np.zeros((n, 1, len(STATS)), np.float32), net.acc(len(cats), "cuda")
+    k = len(net.names)
+    logit, stats, acc = np.zeros((n, k), np.float32), np.zeros((n, k, len(STATS)), np.float32), [net.acc(len(cats), "cuda") for _ in range(k)]
     try:
         for b, (x, lab, idx) in enumerate(dl):
             x, lab = x.cuda(non_blocking=True), lab.cuda()
-            s, m, pix = net(x)
             idx = idx.numpy()
-            logit[idx, 0], stats[idx, 0] = s.cpu().numpy(), map_stats(m).cpu().numpy()
-            acc.add(pix, lab, [cid[items[i]["category"]] for i in idx])
+            for j, (s, m, pix) in enumerate(net(x)):
+                logit[idx, j], stats[idx, j] = s.cpu().numpy(), map_stats(m).cpu().numpy()
+                acc[j].add(pix, lab, [cid[items[i]["category"]] for i in idx])
             if b % 100 == 0:
                 print(f"{b}/{len(dl)} {time.time() - t0:.0f}s", flush=True)
-        name = net.name
-        np.savez(out, logit=logit, stats=stats, feat=np.zeros((n, 1), np.float16), names=np.array([name]),
+        np.savez(out, logit=logit, stats=stats, feat=np.zeros((n, 1), np.float16), names=np.array(net.names),
                  stat_names=np.array(STATS), key=np.array([i["key"] for i in items]),
                  category=np.array([i["category"] for i in items]), label=np.array([i["label"] for i in items], np.int8),
                  sid=np.array([i["sid"] for i in items]), anomaly_class=np.array([i["anomaly_class"] for i in items]),
                  split=np.array([i["split"] for i in items]), pixel_categories=np.array(cats),
-                 pixel=json.dumps({name: acc.result().tolist()}))
+                 pixel=json.dumps({x: y.result().tolist() for x, y in zip(net.names, acc)}))
         print("saved", n, round(time.time() - t0), "s")
     finally:
         log_gpu(f"{a.model}:{out.stem}", "eval", time.time() - t0)

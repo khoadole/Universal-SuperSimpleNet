@@ -127,3 +127,9 @@ finished,run,kind,hours
 2026-12-29 22:15:09,qualitative,eval,0.0009
 2026-12-29 22:15:58,qualitative,eval,0.0008
 2026-12-29 22:17:58,SMOKE,train,0.0036
+2026-12-29 23:34:41,CT-encode,train,0.0233
+2026-12-29 23:34:42,CT-s0,train,0.0001
+2026-12-29 23:35:32,CT-encode,train,0.0094
+2026-12-29 23:35:37,CT-s0,train,0.0014
+2026-12-29 23:35:41,CT-s1,train,0.0013
+2026-12-29 23:38:02,anomalyclip:par,eval,0.0171

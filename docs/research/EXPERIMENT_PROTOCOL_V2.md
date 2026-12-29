@@ -123,3 +123,10 @@ in the paper.
   in the motivation analysis (D6). They were never evaluation products for a decision, and the final models were
   neither trained nor calibrated on them. The paper states this, and the motivation numbers and figure are
   recomputed on the 72 development products outside T_var.
+* **Competitor with matched training data (planned 2026-12-29, before its results).** AnomalyCLIP and our models are
+  trained on the same 16,000 images of the 92 source products (`manifests.matched_subset`: 173-174 images per product,
+  whole specimens, all defects with masks) and scored on T_var. AnomalyCLIP uses its official model, losses,
+  optimiser, batch size, 518-pixel inputs and 15 epochs; ours the frozen recipe (4 epochs). Three seeds each, last
+  checkpoint, no selection on any score. Report: AUROC, SR@5, per-product recall and pixel AP, U-SSN-B against
+  AnomalyCLIP with product bootstrap, and the realised FPR of the thresholds from the 20 calibration products and, if
+  the GPU budget allows, from the source products. The result is reported whichever method is better.

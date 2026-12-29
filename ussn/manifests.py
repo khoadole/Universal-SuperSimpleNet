@@ -43,6 +43,18 @@ def held_out_normals(items, frac=0.2, seed=2027):
             for i in sp[sid]]
 
 
+def matched_subset(items, n=16000, seed=2027):
+    """n images spread evenly over the categories, whole specimens in random order; normal and defective alike."""
+    by = {}
+    for i in items:
+        by.setdefault(i["category"], {}).setdefault(i["sid"], []).append(i)
+    out = []
+    for j, (c, sp) in enumerate(sorted(by.items())):
+        quota = n // len(by) + (j < n % len(by))
+        out += [i for sid in _rng(seed, c, "matched").sample(sorted(sp), len(sp)) for i in sp[sid]][:quota]
+    return out
+
+
 def _unlocked(name):
     """T_var, R_test, VisA and BTAD are scored after the method is frozen (protocol V2)."""
     tag = subprocess.run(["git", "tag", "-l", FREEZE_TAG], capture_output=True, text=True).stdout.strip()
@@ -159,3 +171,11 @@ def btad(root):
 
 
 EXTERNAL = {"mvtec": mvtec, "visa": visa, "btad": btad}
+
+
+if __name__ == "__main__":      # python -m ussn.manifests <out.txt>: image list of the matched-data comparison
+    import sys
+    from ussn.train import full_items
+    keys = sorted(i["key"] for i in matched_subset(full_items("datasets", final_roles()["source"])))
+    Path(sys.argv[1]).parent.mkdir(parents=True, exist_ok=True)
+    Path(sys.argv[1]).write_text("\n".join(keys) + "\n")

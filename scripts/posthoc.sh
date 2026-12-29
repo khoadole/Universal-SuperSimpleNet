@@ -3,6 +3,7 @@
 #   H: ViT-B heads trained without 20 % of the normal specimens, to set the seen-product threshold on
 #      images that were not used for training.
 #   C: control with the same K = 4 heads and losses, but folds of specimens instead of products.
+#   M: our heads and AnomalyCLIP trained on the same 16,000 source images.
 #   W: SuperSimpleNet's own WideResNet-50 backbone.
 . "$(dirname "$0")/env.sh"
 run() { # <run> <backbone> <seed> <extra args>
@@ -18,6 +19,20 @@ H) for s in 0 1 2; do run FINAL-BH-s$s dinov3_b $s --hold-out --only abs U0 U1 U
    for m in src92_held src92 cal20 tvar; do score FINAL-BH $m || exit 1; done ;;
 C) for s in 0 1 2; do run FINAL-BC-s$s dinov3_b $s --fold-by specimen --only U0 U1 U2 U3 || exit 1; done
    for m in src92 cal20 tvar tvar_shots; do score FINAL-BC $m || exit 1; done ;;
+M) L=$USSN_RUNS/lists/source92_16k.txt; export HF_HOME=${HF_HOME_EXT:-$HF_HOME}
+   [ -f $L ] || $PY -m ussn.manifests $L || exit 1
+   for s in 0 1 2; do
+     [ -f $USSN_RUNS/MATCH-B-s$s/heads.pt ] || $PY -m ussn.train --run MATCH-B-s$s --backbone dinov3_b --seed $s --subset $L \
+       --heads configs/ussn/final.yaml --only abs U0 U1 U2 U3 --workers 16 --max-hours 1 || exit 1
+  done
+   for m in src92 cal20; do score MATCH-B $m || exit 1; done
+   score MATCH-B tvar --pixel abs --pixel-mean U || exit 1
+   [ -f $USSN_RUNS/CLIPT-s2/epoch_15.pth ] || $PY tools/train_anomalyclip.py --repo $EXT/AnomalyCLIP --raw $VARIETY_RAW \
+     --cache $USSN_RUNS/cache_clip16k --list $L --epochs 15 --seeds 0 1 2 --max-hours 1.2 || exit 1
+   for m in cal20_normal60 tvar src92_normal60; do
+     [ -f $USSN_RUNS/scores/CLIPT_$m.npz ] || $PY tools/score_external.py --model anomalyclip --manifest $m --raw $VARIETY_RAW \
+       --repo $EXT/AnomalyCLIP --out $USSN_RUNS/scores/CLIPT_$m.npz --weights $USSN_RUNS/CLIPT-s{0,1,2}/epoch_15.pth || exit 1
+   done ;;
 W) for s in 0 1 2; do run FINAL-W-s$s wrn50 $s --only abs || exit 1; done
    for m in src92 cal20; do score FINAL-W $m || exit 1; done
    for m in tvar rtest visa_test btad_test mvtec_test; do score FINAL-W $m --pixel abs || exit 1; done ;;
