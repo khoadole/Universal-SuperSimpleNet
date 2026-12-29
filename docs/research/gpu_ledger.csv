@@ -133,3 +133,10 @@ finished,run,kind,hours
 2026-12-29 23:35:37,CT-s0,train,0.0014
 2026-12-29 23:35:41,CT-s1,train,0.0013
 2026-12-29 23:38:02,anomalyclip:par,eval,0.0171
+2026-12-30 00:39:58,FINAL-BC-s0,train,2.2562
+2026-12-30 02:53:28,FINAL-BC-s1,train,2.2224
+2026-12-30 05:07:00,FINAL-BC-s2,train,2.2232
+2026-12-30 05:19:43,score:FINAL-BC_src92,eval,0.2098
+2026-12-30 05:21:52,score:FINAL-BC_cal20,eval,0.0348
+2026-12-30 05:42:48,score:FINAL-BC_tvar,eval,0.3474
+2026-12-30 05:45:24,score:FINAL-BC_tvar_shots,eval,0.0419

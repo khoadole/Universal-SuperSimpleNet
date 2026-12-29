@@ -19,7 +19,7 @@ H) for s in 0 1 2; do run FINAL-BH-s$s dinov3_b $s --hold-out --only abs U0 U1 U
    for m in src92_held src92 cal20 tvar; do score FINAL-BH $m || exit 1; done ;;
 C) for s in 0 1 2; do run FINAL-BC-s$s dinov3_b $s --fold-by specimen --only U0 U1 U2 U3 || exit 1; done
    for m in src92 cal20 tvar tvar_shots; do score FINAL-BC $m || exit 1; done ;;
-M) L=$USSN_RUNS/lists/source92_16k.txt; export HF_HOME=${HF_HOME_EXT:-$HF_HOME}
+M) L=$USSN_RUNS/lists/source92_16k.txt
    [ -f $L ] || $PY -m ussn.manifests $L || exit 1
    for s in 0 1 2; do
      [ -f $USSN_RUNS/MATCH-B-s$s/heads.pt ] || $PY -m ussn.train --run MATCH-B-s$s --backbone dinov3_b --seed $s --subset $L \
