@@ -19,7 +19,7 @@ from calibration import Replicate, pooled_threshold  # noqa: E402
 from ussn.scores import Scores  # noqa: E402
 
 BLUE, ORANGE, GREY, GREEN = "#0072B2", "#D55E00", "#7F7F7F", "#009E73"   # Okabe-Ito
-plt.rcParams.update({"font.family": "serif", "font.serif": ["Nimbus Roman", "Times New Roman", "DejaVu Serif"],
+plt.rcParams.update({"font.family": "serif", "font.serif": ["STIXGeneral"],
                      "font.size": 7, "axes.linewidth": 0.5, "xtick.major.width": 0.5, "ytick.major.width": 0.5,
                      "axes.spines.top": False, "axes.spines.right": False, "pdf.fonttype": 42, "mathtext.fontset": "stix"})
 

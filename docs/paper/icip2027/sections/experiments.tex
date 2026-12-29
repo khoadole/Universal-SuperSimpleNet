@@ -15,8 +15,9 @@ three seeds and 95\,\% bootstrap intervals over products.
 
 \textbf{Training.} $K{=}4$, 4 epochs, batch 16, all normal images and masked defects of the
 source products. All heads of a run see the same batches. ``SSN head, DINOv3'' is
-our port of SuperSimpleNet with its original loss, trained on the same images. It is an ablation of U-SSN, not the
-published model, which uses WideResNet-50.
+our port of SuperSimpleNet with its original loss, trained on the same images. It is an ablation of U-SSN. The starting
+point is SuperSimpleNet on its own WideResNet-50~\cite{zagoruyko2016wrn} features, trained in the same way; the
+published model is trained per product.
 AnomalyVFM~\cite{fucka2026anomalyvfm} and AnomalyCLIP~\cite{zhou2024anomalyclip} use released weights,
 which were not trained on Variety; they are references, not matched baselines.
 
@@ -30,7 +31,12 @@ which were not trained on Variety; they are references, not matched baselines.
 \end{tabular}
 \end{table}
 
-\textbf{Shared-threshold recall (Table~\ref{tab:rank}).} The registered comparison of U-SSN-B with the SSN head
+\textbf{Shared-threshold recall (Table~\ref{tab:rank}).} Moving SuperSimpleNet from WideResNet-50 to DINOv3-B gives
++\N{posthoc.abs-B_vs_W.sr.0} points of SR@5 (95\,\% interval [\N{posthoc.abs-B_vs_W.sr.1},
+\N{posthoc.abs-B_vs_W.sr.2}]) and +\N{posthoc.abs-B_vs_W.auroc.0} of AUROC; the full U-SSN-B gives
++\N{posthoc.ussn-B_vs_W.sr.0} [\N{posthoc.ussn-B_vs_W.sr.1}, \N{posthoc.ussn-B_vs_W.sr.2}]. The WideResNet-50 row was added after
+the registered tests. The registered comparison of U-SSN-B with the SSN head
+on the same DINOv3 features
 gives +\N{tvar.tests.C1.0} points of SR@5 (interval [\N{tvar.tests.C1.1}, \N{tvar.tests.C1.2}]), positive for all
 seeds, while AUROC changes by +\N{tvar.tests.AUROC.0} ([\N{tvar.tests.AUROC.1}, \N{tvar.tests.AUROC.2}]).
 The gain is modest, and about two thirds of it comes from the calibration losses. The step from there to the blind
@@ -50,10 +56,10 @@ Detector & Threshold from & FPR & Recall & P90 & Max\\\midrule
 realises \N{tvar.ussn-B.seen.fpr}\,\% FPR instead of 5\,\%; blind scores give \N{tvar.ussn-B.blind.fpr}\,\%. This
 is the second registered test (difference in $|\mathrm{FPR}-5\,\%|$: \N{tvar.tests.C2.0} points
 [\N{tvar.tests.C2.1}, \N{tvar.tests.C2.2}]).
-The seen-product scores come from training images, so this gap mixes familiarity with the product and
-memorised images. In development runs, where most images were left out of training, unseen specimens of seen products
-still gave 18--19\,\%.
-%POSTHOC-C2: replace the last sentence by the FINAL-BH result%
+The registered comparison took the seen-product scores from training images. We therefore repeated the study
+without 20\,\% of the normal specimens and set both thresholds on these (post hoc): new images of seen products still
+give \N{posthoc.ussn-BH-held.seen.fpr}\,\%, blind scores \N{posthoc.ussn-BH-held.blind.fpr}\,\%. The error comes mostly from
+knowing the product, not from memorised images.
 The blind threshold is conservative. Part of the reason is that it is set on single heads while the mean of $K$
 heads, whose scores spread less, is deployed. Setting aside 20 products instead is closer to 5\,\% on average for
 U-SSN-B (\N{tvar.ussn-B.cal.fpr}\,\%) and finds more defects, but its worst product reaches \N{tvar.ussn-B.cal.worst}\,\%
@@ -86,7 +92,32 @@ product at \N{tvar.vfm.n0.worst}\,\% FPR to \N{tvar.vfm.n5.recall}\,\% and \N{tv
 
 \textbf{Backbone (Table~\ref{tab:bb}).} Our first step, moving SuperSimpleNet to DINOv3, brings more than the later ones. Replacing the WideResNet-50~\cite{zagoruyko2016wrn} features
 that SuperSimpleNet was designed for with DINOv3 ViT-B raises SR@5 of the same head by about ten points on unseen
-products. The calibration losses and blind heads help only on the transformer features; on WideResNet-50 it does not raise SR@5.
+products. The calibration losses and blind heads help only on the transformer features; on WideResNet-50 they do not raise SR@5.
+DINOv2 ViT-S comes within about a point of the four times larger DINOv3 ViT-B, so the gain is not specific to DINOv3.
+
+\textbf{What did not help.} On development data we also tried to remove the offset inside the detector. Centring or
+instance-normalising the features, mixing feature statistics between images, stronger photometric and geometric
+augmentation, and regressing the offset from the frozen image descriptor, as an alignment method might, gave no
+reliable gain; the regression explained almost none of the variance between products. This is why we estimate the
+offset from normal images instead of predicting it.
+
+\textbf{Cost.} Four heads instead of one raise the time per image of the ViT-B model from
+\N{cost.dinov3_b-K1.ms} to \N{cost.dinov3_b-K4.ms}\,ms (batch 1, RTX 5060 Ti) and the parameters from
+80.8 to 87.4\,M; U-SSN-S needs \N{cost.dinov3_s-K4.ms}\,ms, SuperSimpleNet on WideResNet-50 \N{cost.wrn50-K1.ms}\,ms at the
+same input size.
+
+\begin{figure}[t]
+\centering\IfFileExists{figures/qualitative.pdf}{\includegraphics[width=\linewidth]{figures/qualitative}}{\fbox{run
+tools/qualitative.py}}\vspace{-6pt}
+\caption{U-SSN-B on four locked products: the image with the median score of its group, with defect outline, anomaly
+map and score ($t_0=0.92$). The defect in the second column is localised, yet scores below a normal image of the
+third.}\label{fig:qual}
+\end{figure}
+
+\textbf{Failures (Fig.~\ref{fig:qual}).} The offset also explains missed defects. On \emph{ceramic wave filter}, AUROC is
+94\,\%, but all its scores are low: the source-only threshold finds 1\,\% of the defects and five normal images
+raise this to 75\,\%, at 7\,\% FPR. Five products have a recall below 10\,\% without target images and none with five.
+Calibration cannot repair weak ranking: on the worst product (AUROC 57\,\%) recall stays at 22\,\% with an FPR of 12\,\%.
 
 \begin{table*}[t]
 \centering\caption{Other imaging set-ups (\%). SR@5 uses test labels; ``$n{=}5$'' is the realised FPR/recall of the

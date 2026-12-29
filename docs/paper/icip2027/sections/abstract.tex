@@ -4,13 +4,13 @@ decision threshold. We study supervised detection with one threshold shared by a
 without images of the new ones. On products seen in training, a shared threshold works almost as well as
 one threshold per product; on unseen products it fails, mostly through one additive score offset per
 product, and validation on seen products does not show it. We first rebuild
-SuperSimpleNet for many products on frozen DINOv3 features, which raises its shared-threshold recall on unseen
-development products from \N{dev.abs-wrn50.sr}\,\% to \N{dev.abs-dinov3_b.sr}\,\%. We then train $K$
+SuperSimpleNet for many products on frozen DINOv3 features. We then train $K$
 \emph{product-blind} heads together on this backbone, each ignoring one fold of the training products. Their out-of-fold
 scores show how unseen products behave and give a source-only threshold and a shrinkage rule that
 corrects the offset from a few normal images. On \nTvar{} products locked until the method was frozen,
-calibration losses and blind heads raise recall at 5\,\% false positives further, from
-\N{tvar.abs-B.sr}\,\% to \N{tvar.ussn-B.sr}\,\%. The source-only threshold realises
+the new
+features raise recall at 5\,\% false positives from \N{posthoc.abs-W-tvar.sr}\,\% to \N{tvar.abs-B.sr}\,\%, and
+calibration losses with blind heads to \N{tvar.ussn-B.sr}\,\%. The source-only threshold realises
 \N{tvar.ussn-B.blind.fpr}\,\% false positives, below its 5\,\% target; one normal image raises
 its recall from \N{tvar.ussn-B.n0.recall}\,\% to \N{tvar.ussn-B.n1.recall}\,\% and five to
 \N{tvar.ussn-B.n5.recall}\,\%. On other imaging set-ups a zero-shot foundation model still ranks better.
