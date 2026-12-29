@@ -1,0 +1,13 @@
+# Response to the internal review
+
+| # | Action |
+|---|---|
+| 1 | Corrected in the paper and protocol. Motivation numbers and Fig. 1 recomputed on the 72 products outside the test set: seen 62.6 / 65.9 %, blind 40.2 / 56.0 % (shared / per-product threshold); the conclusion is unchanged |
+| 2 | The change and the unfavourable result (-2.9 points [-3.9, 2.3]) are in the paper |
+| 3 | Replaced by a Student-t prediction limit. It is competitive from n = 5, and better on the four other sets; the paper says so |
+| 4, 5 | New table with the parts of the rule. The paper credits offset subtraction and replay, not shrinkage or blind scores |
+| 6 | Row renamed "SSN head, WideResNet-50"; all differences from the published model listed |
+| 7 | Stated in the method section |
+| 8 | Experiment FINAL-BC (folds of specimens instead of products), planned in the protocol before its results |
+| 9 | Not done: named as a limitation. It is the most useful next experiment |
+| 10 | The method was frozen, so the rule is kept; stated as a limitation |

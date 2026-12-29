@@ -5,15 +5,14 @@ without images of the new ones. On products seen in training, a shared threshold
 one threshold per product; on unseen products it fails, mostly through one additive score offset per
 product, and validation on seen products does not show it. We first rebuild
 SuperSimpleNet for many products on frozen DINOv3 features. We then train $K$
-\emph{product-blind} heads together on this backbone, each ignoring one fold of the training products. Their out-of-fold
-scores show how unseen products behave and give a source-only threshold and a shrinkage rule that
-corrects the offset from a few normal images. On \nTvar{} products locked until the method was frozen,
-the new
-features raise recall at 5\,\% false positives from \N{posthoc.abs-W-tvar.sr}\,\% to \N{tvar.abs-B.sr}\,\%, and
-calibration losses with blind heads to \N{tvar.ussn-B.sr}\,\%. The source-only threshold realises
-\N{tvar.ussn-B.blind.fpr}\,\% false positives, below its 5\,\% target; one normal image raises
-its recall from \N{tvar.ussn-B.n0.recall}\,\% to \N{tvar.ussn-B.n1.recall}\,\% and five to
-\N{tvar.ussn-B.n5.recall}\,\%. On other imaging set-ups a zero-shot foundation model still ranks better.
+\emph{product-blind} heads together on this backbone, each ignoring one fold of the training products. Their out-of-fold scores show how unseen products
+behave and give a source-only threshold without setting any product aside, and a correction from a few normal
+images. On \nTvar{} products unseen by the final models, the new features raise recall at a common 5\,\% false positive
+rate from \N{posthoc.abs-W-tvar.sr}\,\% to \N{tvar.abs-B.sr}\,\%, and calibration losses with blind heads to
+\N{tvar.ussn-B.sr}\,\%. With the threshold frozen on source data at a 5\,\% target, the model realises
+\N{tvar.ussn-B.blind.fpr}\,\% false positives at \N{tvar.ussn-B.n0.recall}\,\% recall; a threshold from seen products
+realises \N{posthoc.ussn-BH-held.seen.fpr}\,\%. Five normal images raise recall to \N{tvar.ussn-B.n5.recall}\,\%. On other
+imaging set-ups a zero-shot foundation model has the higher AUROC.
 \end{abstract}
 \begin{keywords}
 Anomaly detection, industrial inspection, threshold transfer, calibration, domain generalization

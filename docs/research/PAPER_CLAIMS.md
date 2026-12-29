@@ -10,10 +10,16 @@ Files are in `results/final/`; `\N{file.key}` in the LaTeX source points to the 
 | Seen-product thresholds fail on new products (C2) | `tvar: tests.C2`; `posthoc: ussn-BH-held` (images not trained on) | registered, passed; flaw found and checked |
 | Blind threshold stays under its target on average | `tvar: ussn-B.blind.fpr` 1.4; four other sets at n = 5 all below 5 | supported; too strict, no guarantee |
 | 20 held-out products are closer to 5 % on average | `tvar: ussn-B.cal.fpr` 5.7 against 1.4 | reported against us |
-| One normal image raises recall | `tvar: ussn-B.n0/n1` 34.8 -> 47.9 at 3.0 % FPR | supported |
+| One normal image raises recall | `tvar: ussn-B.n0/n1` 34.8 -> 47.8 at 2.9 % FPR | supported |
+| Shrinkage or blind scores are needed for the few-image rule | `tvar: ussn-B.noshrink*, cal*, target5` | **not** claimed; alternatives are as good |
+| The source rule helps on other set-ups | `visa rtest btad mvtec: n5` against `target5` | **not** claimed; target images alone find more |
 | The rule transfers to a released detector | `tvar: vfm.n0/n5` worst product 74 -> 17 | supported |
 | AnomalyVFM ranks better on other set-ups | `rtest visa btad mvtec: *.auroc` | reported against us |
 | Offsets are partly a property of the product | r about 0.8 (40 products), 0.5 (120 products) with AnomalyVFM | supported, "partly" only |
 
 **Never claim:** first use of DINOv3 or of cross-fitting, first report of threshold failure, a guarantee on false
 alarms, state of the art outside Real-IAD Variety, or a matched win over AnomalyVFM (it was not trained on Variety).
+
+**Numbers typed by hand in the text:** head and total parameters (`cost.json`), t0 = 0.92 (`tools/qualitative.py`), the
+failure paragraph (`per_product.csv`), r of about 0.8 and 0.5 (`dev: motivation.r_dev, r_source`), tau of about 0.1 and 0.4
+(ProductPrior on seen and blind scores of FINAL-B), 59 categories (CRESS), and dataset counts (`splits/final_v2.json`).

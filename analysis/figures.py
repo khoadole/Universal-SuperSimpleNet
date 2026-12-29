@@ -39,6 +39,8 @@ def bands(ax, normals, colour, thr, title):
 def motivation(src, ev, vfm, run, prefix, out):
     s, d, v = Scores(src), Scores(ev), Scores(vfm)
     r = Replicate(s, d, run, prefix)
+    skip = json.loads(Path("splits/final_v2.json").read_text())["T_var"]     # keep the final test products out
+    r.seen, r.blind = ({c: v for c, v in x.items() if c not in skip} for x in (r.seen, r.blind))
     fig, ax = plt.subplots(1, 3, figsize=(7.0, 1.65), gridspec_kw={"width_ratios": [1, 1, 0.95], "wspace": 0.42})
     ts = pooled_threshold(r.seen, 0.05)
     tb = pooled_threshold(r.blind, 0.05)

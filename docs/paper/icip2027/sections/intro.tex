@@ -3,7 +3,7 @@
 
 \begin{figure*}[t]
 \centering\includegraphics[width=\textwidth]{figures/motivation}\vspace{-6pt}
-\caption{Scores of normal images on development data (ViT-B). The same products look comparable to a head that was
+\caption{Scores of normal images on development data (ViT-B, 72 source products in a and b). The same products look comparable to a head that was
 trained on them (a) and shifted to a head that was not (b). The shifts of unseen products correlate with those of
 AnomalyVFM, one seed (c).}\label{fig:motivation}
 \end{figure*}
@@ -21,19 +21,20 @@ is built on WideResNet-50 features and trained for one product. We rebuild it on
 ViT~\cite{simeoni2025dinov3} and train it once on real defect masks of many products of Real-IAD
 Variety~\cite{zhu2026realiadvariety}; on unseen products this change of features is the largest single gain we observe.
 The threshold problem remains. Fig.~\ref{fig:motivation} shows the problem.
-(i)~On new images of products seen in training, one shared threshold finds 62.8\,\% of the defects at 5\,\% false
-positives and one threshold per product 66.4\,\%; for heads that never saw these products the figures are 41.2 and
-55.5\,\%. Validation on seen products therefore gives no warning.
+(i)~In development runs, on new images of 72 products seen in training, one shared threshold finds
+\N{dev.motivation.seen_sr}\,\% of the defects at 5\,\% false positives and one threshold per product
+\N{dev.motivation.seen_oracle}\,\%; for heads that never saw these products the figures are \N{dev.motivation.blind_sr} and
+\N{dev.motivation.blind_oracle}\,\%. Validation on seen products therefore gives no warning.
 (ii)~Most of the loss is one additive score offset per product. (iii)~The offsets are partly a property of
 the product: they correlate with those of a detector that shares neither our data nor our backbone
-(Pearson $r\approx0.8$ on 40 unseen products, $0.5$ on 120 source products).
+(Pearson $r\approx0.8$ on 40 unseen products, $0.5$ on the 72 others).
 
 This suggests a simple remedy. We train $K$ \emph{product-blind} heads in the same pass over the
 shared frozen backbone, each ignoring one fold of the training products (Fig.~\ref{fig:overview}). Every
 training product is then unseen for one head, so its scores show what happens on a new product. Pooled over
-products, they set one threshold that needs no target data. They also give the size of the
+products, they set one threshold that needs no target data and no products set aside for calibration. They also give the size of the
 offset between products, which lets a few normal images of a new product, even one, correct its
-offset by shrinkage. Our contributions are:
+offset. Our contributions are:
 \begin{itemize}\setlength\itemsep{0pt}\setlength\parskip{0pt}
 \item a multi-product SuperSimpleNet on frozen DINOv3 features, with a matched comparison of four backbones on
 unseen products;
@@ -41,6 +42,6 @@ unseen products;
 mostly through an additive offset per product;
 \item U-SSN, a detector whose product-blind heads share one frozen backbone, so that
 category cross-fitting costs one training run;
-\item source-only calibration for zero or few normal target images, tested on \nTvar{} products
-locked until the method was frozen, and on four other imaging set-ups, where we also report where it falls short.
+\item source-only calibration for zero or few normal target images, tested with a frozen method on
+\nTvar{} products unseen by the final models and on four other imaging set-ups, including where it falls short.
 \end{itemize}

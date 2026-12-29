@@ -19,11 +19,12 @@ tokens of blocks 6 and 10, which are concatenated, upsampled to $64{\times}64$, 
 $3{\times}3$ neighbours and scaled to constant RMS per image. The head keeps the design of
 SuperSimpleNet: a $1{\times}1$ adaptor to 384 channels, a
 two-layer segmentation branch that gives an anomaly map, and a $5{\times}5$ convolution over
-features and map whose pooled activations give the image score in logits. We keep its map and score
-losses and change two things in the score loss, because its aim is now one scale for all products.
+features and map whose pooled activations give the image score in logits. We train on real defects only, without the synthetic feature noise of the
+original, for 4 epochs over all products. We keep the map and score losses and change two things in the score loss,
+because its aim is now one scale for all products.
 Normal and defective images get equal total weight in a batch, and a term
 $\lambda\,\mathrm{Var}(\sigma(s_i))$ over the normal images of the batch, which come from many
-products, penalises different normal levels, as V-REx~\cite{krueger2021vrex} does for risks
+products, penalises different normal levels, in the spirit of the risk variance of V-REx~\cite{krueger2021vrex}
 ($\lambda=1$). A head has 1.9\,M parameters (2.2\,M on ViT-B features).
 
 \textbf{Product-blind heads.} We split $\mathcal{C}$ at random into $K$ folds and train $K$ heads
@@ -53,9 +54,10 @@ mean score $\bar s$, offset and scale are shrunk towards the source products:
 with $\hat\sigma_c=\sigma$ for $n\le1$. The product is inspected with
 $z(x)=\sigma\,(s(x)-\mu-\hat b)/\hat\sigma_c+\mu>t_n$. The threshold $t_n$ is again shared by all
 products: it is the quantile~\eqref{eq:t0} of $z$ after replaying the $n$-image procedure on the
-source products (20 random draws each), and $n=0$ gives $t_0$. Blind scores matter twice here:
-heads that have seen the products underestimate both the threshold and $\tau$, which makes the
-correction too timid.
+source products (20 random draws each), and $n=0$ gives $t_0$. For $n\ge1$ the inspector must know which product is on the line, and the shared
+$t_n$ on corrected scores amounts to one threshold per product on raw scores. Blind scores matter twice here:
+heads that have seen the products underestimate the threshold and also $\tau$ (about 0.1 instead of 0.4), so the
+offset would hardly be corrected.
 
 We claim no guarantee. Folds share training data and products are not an i.i.d.\ sample; a
 distribution-free certificate at $\alpha=5\%$ needs at least 59 independent

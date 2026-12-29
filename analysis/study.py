@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from ussn import metrics as M                                   # noqa: E402
 from ussn.calibrate import ProductPrior, replay_threshold       # noqa: E402
 from ussn.scores import Scores                                  # noqa: E402
+from ussn.train import specimen_fold                             # noqa: E402
 
 RUNS = Path(os.environ.get("USSN_RUNS", "runs"))
 _cache = {}
@@ -68,8 +69,11 @@ def ours(prefix, runs, ev, heads, src="src92", cal="cal20", shots=None, k=4):
         rep = Rep(E.data(f(E)), cal=_norm(C, f(C)) if C else None, shots=_norm(T, f(T)) if T else None,
                   pixel=_pix(E, f"{r}/{heads}*") or _pix(E, f"{r}/{heads}"))
         if len(names) > 1:
-            fold = json.loads((RUNS / r / "meta.json").read_text())["folds"]
-            fo = np.array([fold[c] for c in S.category])
+            meta = json.loads((RUNS / r / "meta.json").read_text())
+            if meta["args"].get("fold_by") == "specimen":     # control: ordinary cross-validation folds
+                fo = np.array([specimen_fold(x, k, meta["args"]["seed"]) for x in S.key])
+            else:
+                fo = np.array([meta["folds"][c] for c in S.category])
             L = S.logit[:, [S.head(r, n) for n in names]]
             i = np.arange(len(L))
             rep.blind, rep.seen = _norm(S, L[i, fo]), _norm(S, L[i, (fo + 1) % k])
@@ -99,7 +103,7 @@ def zero_shot(rep, source, alpha=0.05):
     return M.rates(rep.data, pooled_threshold(getattr(rep, source), alpha))
 
 
-def few_shot(rep, n, source="blind", alpha=0.05, draws=50, seed=1, **kw):
+def few_shot(rep, n, source="blind", alpha=0.05, draws=200, seed=1, **kw):
     """Per-draw, per-product FPR and recall after adapting to n normal images."""
     ns = getattr(rep, source)
     prior = ProductPrior.fit(ns)
@@ -116,10 +120,10 @@ def few_shot(rep, n, source="blind", alpha=0.05, draws=50, seed=1, **kw):
     return np.array(F), np.array(R)
 
 
-def target_only(rep, n, alpha=0.05, draws=50, seed=1):
-    """Per-product Gaussian threshold from n normal target images, no source information."""
-    from scipy.stats import norm
-    rng, z = np.random.default_rng(seed), norm.ppf(1 - alpha)
+def target_only(rep, n, alpha=0.05, draws=200, seed=1):
+    """Per-product Student-t prediction limit from n normal target images, no source information."""
+    from scipy.stats import t as student
+    rng, z = np.random.default_rng(seed), student.ppf(1 - alpha, n - 1) * np.sqrt(1 + 1 / n)
     F, R = [], []
     for _ in range(draws):
         t = {}

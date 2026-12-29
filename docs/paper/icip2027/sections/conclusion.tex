@@ -2,7 +2,8 @@
 \label{sec:conclusion}
 Validation on seen products says little about the false alarms on the next product. Product-blind heads on a shared
 frozen backbone expose this with one training run, and their scores give a threshold that did not exceed its target
-on average and an offset correction that works from a single normal image. Limits remain. The zero-shot threshold is
-too strict, single products can exceed the target several times, no guarantee is given, defect masks of many products
+on average and an offset correction that works from a single normal image. Limits remain. The threshold without target images is
+too strict, a few held-out products are a fair alternative to blind scores, no detector was retrained as a matched
+competitor, single products can exceed the target several times, no guarantee is given, defect masks of many products
 are needed, and a foundation model ranks better when the imaging set-up changes. Applying blind calibration to
 such a model, trained on more than one set-up, is the natural next step.

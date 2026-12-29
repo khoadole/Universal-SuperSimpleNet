@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
-from study import exists, external, few_shot, mean_stats, ours, stats, target_only, zero_shot  # noqa: E402
+from study import RUNS, exists, external, few_shot, mean_stats, ours, scores, stats, target_only, zero_shot  # noqa: E402
 from ussn import metrics as M                                                                    # noqa: E402
 from ussn.scores import SR, macro_auroc                                                          # noqa: E402
 
@@ -50,9 +50,13 @@ def thresholds(reps):
 
 
 def shots_block(reps, ns):
-    out = {f"n{k}": mean_stats([stats(*(few_shot(x, k) if k else zero_shot(x, "blind"))) for x in reps]) for k in ns}
-    out |= {f"target{k}": mean_stats([stats(*target_only(x, k)) for x in reps]) for k in (5, 10, 20)}
-    out["noshrink1"] = mean_stats([stats(*few_shot(x, 1, shrink=False)) for x in reps])
+    out = {}
+    if reps[0].blind:
+        out |= {f"n{k}": mean_stats([stats(*(few_shot(x, k) if k else zero_shot(x, "blind"))) for x in reps]) for k in ns}
+        out |= {f"noshrink{k}": mean_stats([stats(*few_shot(x, k, shrink=False)) for x in reps]) for k in (1, 5)}
+    out |= {f"target{k}": mean_stats([stats(*target_only(x, k)) for x in reps]) for k in (2, 5, 10, 20)}
+    if reps[0].cal:                    # the same rule, calibrated on the 20 held-out products
+        out |= {f"cal{k}": mean_stats([stats(*few_shot(x, k, source="cal")) for x in reps]) for k in (1, 5)}
     return out
 
 
@@ -87,7 +91,7 @@ def compute(part):
     if part in SETS:
         D = detectors(*SETS[part])
         ns = (0, 1, 2, 5, 10, 20) if part == "tvar" else (0, 1, 5, 20)
-        res = {n: ranking(d) | thresholds(d) | (shots_block(d, ns) if d[0].blind else {}) for n, d in D.items()}
+        res = {n: ranking(d) | thresholds(d) | shots_block(d, ns) for n, d in D.items()}
         if part == "tvar":
             res["tests"] = confirmatory(D)
     elif part == "dev":                    # EXP-G: matched heads on four backbones, 40 development products
@@ -96,6 +100,7 @@ def compute(part):
             for h, n in (("abs", "abs"), ("U", "ussn")):
                 d = ours(f"EXP-G-{b}", [f"EXP-G-{b}-s{s}" for s in SEEDS], "dev40", h, src="src120", cal=None)
                 res[f"{n}-{b}"] = ranking(d) | thresholds(d)
+        res["motivation"] = motivation()
     elif part == "posthoc":
         res = {}
         if exists("FINAL-BH_tvar"):
@@ -103,6 +108,12 @@ def compute(part):
             for src, tag in (("src92_held", "held"), ("src92", "all")):
                 d = ours("FINAL-BH", runs, "tvar", "U", src=src)
                 res[f"ussn-BH-{tag}"] = ranking(d) | thresholds(d) | c2(d)
+        if exists("FINAL-BC_tvar"):           # K heads with ordinary (specimen) cross-validation folds
+            d = ours("FINAL-BC", [f"FINAL-BC-s{s}" for s in SEEDS], "tvar", "U", shots="tvar_shots")
+            u = ours("FINAL-B", [f"FINAL-B-s{s}" for s in SEEDS], "tvar", "U")
+            x, y = [r.data for r in u], [r.data for r in d]
+            res["control-B"] = ranking(d) | thresholds(d) | shots_block(d, (0, 1, 5))
+            res["ussn-B_vs_control"] = {"sr": M.bootstrap_diff(x, y, SR(), n=1000), "auroc": M.bootstrap_diff(x, y, macro_auroc, n=1000)}
         for ev, (e, _) in SETS.items():
             if exists(f"FINAL-W_{e}"):
                 d = ours("FINAL-W", [f"FINAL-W-s{s}" for s in SEEDS], e, "abs")
@@ -118,9 +129,38 @@ def compute(part):
     return part
 
 
+def motivation(b="dinov3_b"):
+    """Seen against blind heads on source products of the development runs (16k images), scored on images left
+    out of training and on the 72 products that are not in T_var; offsets against AnomalyVFM."""
+    skip = set(json.loads(Path("splits/final_v2.json").read_text())["T_var"])
+    S, V, VD, out = scores(f"EXP-G-{b}_src120"), scores("vfm_src120"), scores("vfm_dev40"), []
+    lvl = lambda s, sc: {c: s[(sc.category == c) & (sc.label == 0)].mean() for c in sc.cats}   # noqa: E731
+    vs, vd = lvl(V.logit[:, 0], V), lvl(VD.logit[:, 0], VD)
+    for s in SEEDS:
+        run = f"EXP-G-{b}-s{s}"
+        fold = json.loads((RUNS / run / "meta.json").read_text())["folds"]
+        fo, i = np.array([fold[c] for c in S.category]), np.arange(len(S.category))
+        L = S.logit[:, [S.head(run, f"U{j}") for j in range(4)]]
+        used = set(Path(f"results/paper_pilot/p1/subsets/rep{s}_n120.txt").read_text().split())
+        new = np.array([k not in used for k in S.key])
+        r = {}
+        for name, x in (("seen", L[i, (fo + 1) % 4]), ("blind", L[i, fo])):
+            d = {c: tuple(x[(S.category == c) & new & (S.label == y)] for y in (0, 1)) for c in S.cats if c not in skip}
+            d = {c: v for c, v in d.items() if len(v[0]) and len(v[1])}
+            r[name + "_sr"], r[name + "_oracle"] = SR()(d), M.per_category_recall(d, .05)
+        r["products"] = len(d) / 100
+        a = lvl(L[i, fo], S)
+        cs = [c for c in vs if c not in skip]
+        r["r_source"] = np.corrcoef([a[c] for c in cs], [vs[c] for c in cs])[0, 1]
+        D = ours(f"EXP-G-{b}", [run], "dev40", "U", src="src120", cal=None)[0].data
+        r["r_dev"] = np.corrcoef([D[c][0].mean() for c in vd], [vd[c] for c in vd])[0, 1]
+        out.append(r)
+    return {k: float(np.mean([r[k] for r in out])) for k in out[0]}
+
+
 # --- LaTeX -----------------------------------------------------------------------------------
 LABEL = {"clip": r"AnomalyCLIP~\cite{zhou2024anomalyclip}", "vfm": r"AnomalyVFM~\cite{fucka2026anomalyvfm}",
-         "abs-W": "SuperSimpleNet, WideResNet-50", "abs-S": "SSN head, DINOv3-S (ours)", "abs-B": "SSN head, DINOv3-B (ours)",
+         "abs-W": "SSN head, WideResNet-50", "abs-S": "SSN head, DINOv3-S (ours)", "abs-B": "SSN head, DINOv3-B (ours)",
          "cal-S": r"\quad + calibration losses", "cal-B": r"\quad + calibration losses",
          "ussn-S": r"\quad + blind heads (U-SSN-S)", "ussn-B": r"\quad + blind heads (U-SSN-B)"}
 
@@ -157,7 +197,7 @@ def render():
             rows.append(f"{LABEL[n]} & " + " & ".join(pct(T[n][k]) + sd(k) for k in ("auroc", "sr", "oracle", "pixap") if k in T[n]) + r" \\")
     write("ranking", [r for i, r in enumerate(rows) if not (r == r"\midrule" and i and rows[i - 1] == r)])
 
-    src = {"seen": "seen products", "held": "seen products, new images", "cal": "20 held-out products", "blind": "blind scores (ours)"}
+    src = {"seen": "seen products", "held": r"seen products, new images$^\dagger$", "cal": "20 held-out products", "blind": "blind scores (ours)"}
     rows = []
     if "ussn-BH-held" in post:          # post hoc: same model trained without 20 % of the normal specimens
         T["ussn-B"]["held"] = post["ussn-BH-held"]["seen"]
@@ -169,8 +209,13 @@ def render():
             rows.append(f"{name if i == 0 else ''} & {label} & {pct(m['fpr'])} & {pct(m['recall'])} & {pct(m['p90'], 0)} & {pct(m['worst'], 0)} \\\\")
     write("threshold", rows)
 
+    f = lambda k: " & ".join((pct(U[k]["fpr"]), pct(U[k]["recall"]), pct(U[k]["worst"], 0))) if k in U else "-- & -- & --"   # noqa: E731
+    U = R["tvar"]["ussn-B"]
+    write("fewshot", [f"{name} & {f(k + '1')} & {f(k + '5')} \\\\" for k, name in (
+        ("n", "Full rule, blind scores"), ("noshrink", "without shrinkage"), ("cal", "from 20 held-out products"), ("target", "target images only"))])
+
     rows = []
-    for n, name in (("clip", "AnomalyCLIP"), ("vfm", "AnomalyVFM"), ("abs-W", "SuperSimpleNet, WideResNet-50"), ("abs-B", "SSN head, DINOv3-B"), ("ussn-B", "U-SSN-B")):
+    for n, name in (("clip", "AnomalyCLIP"), ("vfm", "AnomalyVFM"), ("abs-W", "SSN head, WideResNet-50"), ("abs-B", "SSN head, DINOv3-B"), ("ussn-B", "U-SSN-B")):
         cells = []
         for ev in ("rtest", "visa", "btad", "mvtec"):
             m = post[f"abs-W-{ev}"] if n == "abs-W" else R[ev][n]
