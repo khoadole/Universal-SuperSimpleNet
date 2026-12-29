@@ -33,6 +33,16 @@ def source_mix(root, cats, n_anom=100, seed=2027):
     return out
 
 
+def held_out_normals(items, frac=0.2, seed=2027):
+    """Normal images of a fixed fraction of the specimens of every category (all views together)."""
+    by = {}
+    for i in items:
+        if not i["label"]:
+            by.setdefault(i["category"], {}).setdefault(i["sid"], []).append(i)
+    return [i for c, sp in sorted(by.items()) for sid in sorted(_rng(seed, c, "held").sample(sorted(sp), round(frac * len(sp))))
+            for i in sp[sid]]
+
+
 def _unlocked(name):
     """T_var, R_test, VisA and BTAD are scored after the method is frozen (protocol V2)."""
     tag = subprocess.run(["git", "tag", "-l", FREEZE_TAG], capture_output=True, text=True).stdout.strip()
@@ -44,6 +54,8 @@ def _final(name, root):
     roles = final_roles()
     if name == "src92":            # calibration scores of the final source products
         return source_mix(root, roles["source"])
+    if name == "src92_held":       # normals of source specimens that FINAL-BH runs leave out
+        return held_out_normals(source_mix(root, roles["source"]))
     if name == "src92_normal60":
         return [i for c in roles["source"] for i in _rng(2027, c, 0).sample(
             [i for i in load_category(root, "variety", c) if not i["label"]], 60)]

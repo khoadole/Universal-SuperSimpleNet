@@ -94,3 +94,21 @@ results D6-D15 only:
   and MVTec AD.
 * All methods are scored on the full official test lists of T_var; on R_test 200 normal and 200 anomalous
   images per category (seeded).
+
+## Post-hoc (2026-12-29, after the final scores were seen; tag `final-scores-v1`)
+
+Nothing below changes the method, the registered tests or their results. All of it is labelled post hoc
+in the paper.
+
+* **Flaw found in C2.** The seen-product threshold was computed on images the heads were trained on, so
+  its error mixes product familiarity with image memorisation. On development data (16k-image runs) the
+  realised FPR is 22-24 % with trained images and 18-19 % with unseen specimens of the same products, so
+  memorisation is a small part there. FINAL-BH repeats the ViT-B study without 20 % of the normal
+  specimens (all five views together) and sets every threshold on those specimens.
+* **Original backbone.** The baseline of C1 is SuperSimpleNet's head and losses on the *same DINOv3
+  features*. FINAL-W adds a row with its own WideResNet-50 features under the same training.
+* **Threshold bias.** t0 comes from single heads while the mean of K heads is deployed. On T_var one
+  head gives 2.2-2.8 % and the mean 1.0-1.6 % (ViT-B): averaging explains part of the undershoot. The
+  frozen rule is kept and this is reported as a limitation.
+* **AnomalyCLIP on MVTec AD** uses other weights than on the other sets; its thresholds there were wrongly
+  taken from source scores of the first weights. They are recomputed with matching weights.

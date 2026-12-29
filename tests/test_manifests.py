@@ -30,3 +30,14 @@ def test_development_lists_are_disjoint_from_development_training():
 
 def test_no_unmasked_defect_in_source_mix():
     assert all(i["mask"] for i in manifests.get("src92") if i["label"])
+
+
+def test_held_out_specimens_are_whole_and_left_out_of_training():
+    from ussn.train import full_items
+    src = full_items("datasets", manifests.final_roles()["source"])
+    held = manifests.held_out_normals(src)
+    keys = {i["key"] for i in held}
+    assert keys == {i["key"] for i in manifests.get("src92_held")} and not any(i["label"] for i in held)
+    rest = {(i["category"], i["sid"]) for i in src if not i["label"] and i["key"] not in keys}
+    assert not rest & {(i["category"], i["sid"]) for i in held}
+    assert len({i["category"] for i in held}) == 92

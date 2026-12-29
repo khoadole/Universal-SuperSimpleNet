@@ -20,6 +20,7 @@ import yaml
 from ussn.data import ManifestDataset, load_category, seeded_loader
 from ussn.gpu import log_gpu
 from ussn.heads import Backbone, Head, HeadSpec, head_loss, save_heads
+from ussn.manifests import held_out_normals
 
 RUNS = Path(os.environ.get("USSN_RUNS", "runs"))
 
@@ -49,6 +50,7 @@ def main():
     ap.add_argument("--data", default="datasets")
     ap.add_argument("--subset", default="", help="image list; or use --split")
     ap.add_argument("--split", default="", help="<split.json>:<role>, trains on all its images")
+    ap.add_argument("--hold-out", action="store_true", help="leave out manifests.held_out_normals (20 %% of normal specimens)")
     ap.add_argument("--extra-realiad", default="", help="<split.json>:<role> of Real-IAD categories to add")
     ap.add_argument("--extra-n", type=int, default=0, help="images drawn from the extra set (0 = all)")
     ap.add_argument("--backbone", default="dinov3_s")
@@ -74,6 +76,9 @@ def main():
     else:
         f, role = a.split.split(":")
         items = full_items(a.data, json.loads(Path(f).read_text())[role])
+    if a.hold_out:
+        held = {it["key"] for it in held_out_normals(items)}
+        items = [it for it in items if it["key"] not in held]
     if a.extra_realiad:
         f, role = a.extra_realiad.split(":")
         more = full_items(a.data, json.loads(Path(f).read_text())[role], "realiad")

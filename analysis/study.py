@@ -81,8 +81,9 @@ def ours(prefix, runs, ev, heads, src="src92", cal="cal20", shots=None, k=4):
 
 def external(prefix, ev, src="src92_normal60", cal="cal20_normal60", shots=None):
     """Released detectors never saw any of these products, so their source scores are blind."""
-    E, S = scores(f"{prefix}_{ev}"), scores(f"{prefix}_{src}")
-    C = scores(f"{prefix}_{cal}") if exists(f"{prefix}_{cal}") else None
+    own = "CLIPM" if prefix == "CLIP" and ev.startswith("mvtec") else prefix   # AnomalyCLIP has separate weights for MVTec AD
+    E, S = scores(f"{prefix}_{ev}"), scores(f"{own}_{src}")
+    C = scores(f"{own}_{cal}") if exists(f"{own}_{cal}") else None
     T = scores(f"{prefix}_{shots}") if shots and exists(f"{prefix}_{shots}") else None
     return [Rep(E.data(0), blind=_norm(S, 0), cal=_norm(C, 0) if C else None, shots=_norm(T, 0) if T else None,
                 pixel=_pix(E, E.names[0]))]

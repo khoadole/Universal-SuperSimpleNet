@@ -8,3 +8,9 @@ for m in src92_normal60 cal20_normal60 tvar tvar_shots rtest rtest_shots visa_te
   out=$USSN_RUNS/scores/${tag}_$m.npz
   [ -f $out ] || $PY tools/score_external.py --model $1 --manifest $m --raw $VARIETY_RAW --repo $repo --out $out || exit 1
 done
+if [ "$1" = anomalyclip ]; then   # MVTec AD uses other weights, so its thresholds need source scores of those weights
+  for m in src92_normal60 cal20_normal60; do
+    out=$USSN_RUNS/scores/CLIPM_$m.npz
+    [ -f $out ] || $PY tools/score_external.py --model $1 --manifest $m --target mvtec --raw $VARIETY_RAW --repo $repo --out $out || exit 1
+  done
+fi

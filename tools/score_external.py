@@ -130,6 +130,7 @@ def main():
     ap.add_argument("--model", choices=["anomalyvfm", "anomalyclip"], required=True)
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--target", default="", help="use the weights meant for this dataset (source scores for MVTec thresholds)")
     ap.add_argument("--per-category", type=int, default=0, help="even subsample per category and label")
     ap.add_argument("--batch", type=int, default=8)
     ap.add_argument("--workers", type=int, default=20)
@@ -150,7 +151,7 @@ def main():
     if a.limit:
         items = items[:: max(1, len(items) // a.limit)][:a.limit]
     t0 = time.time()
-    net = {"anomalyvfm": AnomalyVFMModel, "anomalyclip": AnomalyCLIPModel}[a.model](a.repo, a.manifest)
+    net = {"anomalyvfm": AnomalyVFMModel, "anomalyclip": AnomalyCLIPModel}[a.model](a.repo, a.target or a.manifest)
     dl = torch.utils.data.DataLoader(RawDataset(items, a.raw, net.tf), a.batch, num_workers=a.workers, pin_memory=True)
     n = len(items)
     logit, stats, acc = np.zeros((n, 1), np.float32), np.zeros((n, 1, len(STATS)), np.float32), net.acc(len(cats), "cuda")
