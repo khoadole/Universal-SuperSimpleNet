@@ -10,8 +10,8 @@ behave and give a source-only threshold without setting any product aside, and a
 images. On \nTvar{} products unseen by the final models, the new features raise recall at a common 5\,\% false positive
 rate from \N{posthoc.abs-W-tvar.sr}\,\% to \N{tvar.abs-B.sr}\,\%, and calibration losses with blind heads to
 \N{tvar.ussn-B.sr}\,\%. With the threshold frozen on source data at a 5\,\% target, the model realises
-\N{tvar.ussn-B.blind.fpr}\,\% false positives at \N{tvar.ussn-B.n0.recall}\,\% recall; a threshold from seen products
-realises \N{posthoc.ussn-BH-held.seen.fpr}\,\%. Five normal images raise recall to \N{tvar.ussn-B.n5.recall}\,\%. On other
+\N{tvar.ussn-B.blind.fpr}\,\% false positives at \N{tvar.ussn-B.n0.recall}\,\% recall; the same heads with
+ordinary cross-validation over images realise \N{posthoc.control-B.blind.fpr}\,\%. Five normal images raise recall to \N{tvar.ussn-B.n5.recall}\,\%. On other
 imaging set-ups a zero-shot foundation model has the higher AUROC.
 \end{abstract}
 \begin{keywords}

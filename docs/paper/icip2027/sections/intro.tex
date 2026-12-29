@@ -40,8 +40,9 @@ offset. Our contributions are:
 unseen products;
 \item an analysis showing that a shared threshold that works on seen products fails on unseen ones,
 mostly through an additive offset per product;
-\item U-SSN, a detector whose product-blind heads share one frozen backbone, so that
-category cross-fitting costs one training run;
-\item source-only calibration for zero or few normal target images, tested with a frozen method on
+\item a controlled comparison at equal cost: cross-validation over products gives a threshold that carries over to new
+products, cross-validation over images does not;
+\item U-SSN, which gets this from one training run by sharing the backbone, and its calibration with zero or few normal
+target images, tested with a frozen method on
 \nTvar{} products unseen by the final models and on four other imaging set-ups, including where it falls short.
 \end{itemize}

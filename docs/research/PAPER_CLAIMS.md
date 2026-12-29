@@ -6,7 +6,8 @@ Files are in `results/final/`; `\N{file.key}` in the LaTeX source points to the 
 |---|---|---|
 | DINOv3 features raise SR@5 of the same head on unseen products | `posthoc: abs-B_vs_W` +13.8 [4.3, 21.4]; `dev`: 23.6 -> 33.9 | supported; T_var row is post hoc |
 | U-SSN-B beats the same head with the original loss (C1) | `tvar: tests.C1` +3.1 [0.9, 7.5], 3/3 seeds | registered, passed |
-| Gain of blind heads over one calibrated head | `tvar: tests.SR_vs_cal` +1.1 [-0.4, 3.3] | **not** claimed as a gain |
+| Holding out products, not images, makes the source threshold carry over | `posthoc: control-B, control_gap`: 39.3 against 1.4 % FPR at a 5 % target, 30.7 points [22.2, 40.0], same heads, losses and cost | supported; post hoc, planned before its result |
+| Blind heads improve ranking | `tvar: tests.SR_vs_cal` +1.1 [-0.4, 3.3]; `posthoc: ussn-B_vs_control` SR@5 -0.4 [-1.5, 1.3], AUROC +0.4 [0.1, 0.7] | **not** claimed; an ensemble does the same |
 | Seen-product thresholds fail on new products (C2) | `tvar: tests.C2`; `posthoc: ussn-BH-held` (images not trained on) | registered, passed; flaw found and checked |
 | Blind threshold stays under its target on average | `tvar: ussn-B.blind.fpr` 1.4; four other sets at n = 5 all below 5 | supported; too strict, no guarantee |
 | 20 held-out products are closer to 5 % on average | `tvar: ussn-B.cal.fpr` 5.7 against 1.4 | reported against us |

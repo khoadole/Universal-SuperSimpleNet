@@ -113,6 +113,10 @@ def compute(part):
             u = ours("FINAL-B", [f"FINAL-B-s{s}" for s in SEEDS], "tvar", "U")
             x, y = [r.data for r in u], [r.data for r in d]
             res["control-B"] = ranking(d) | thresholds(d) | shots_block(d, (0, 1, 5))
+            fo, fb = (np.mean([zero_shot(r, "blind")[0] for r in z], 0) for z in (d, u))
+            ix = np.random.default_rng(0).integers(0, len(fo), (2000, len(fo)))
+            gap = lambda i: abs(fo[i].mean() - .05) - abs(fb[i].mean() - .05)   # noqa: E731
+            res["control_gap"] = (float(gap(np.arange(len(fo)))), *map(float, np.percentile([gap(i) for i in ix], [2.5, 97.5])))
             res["ussn-B_vs_control"] = {"sr": M.bootstrap_diff(x, y, SR(), n=1000), "auroc": M.bootstrap_diff(x, y, macro_auroc, n=1000)}
         for ev, (e, _) in SETS.items():
             if exists(f"FINAL-W_{e}"):
@@ -197,10 +201,12 @@ def render():
             rows.append(f"{LABEL[n]} & " + " & ".join(pct(T[n][k]) + sd(k) for k in ("auroc", "sr", "oracle", "pixap") if k in T[n]) + r" \\")
     write("ranking", [r for i, r in enumerate(rows) if not (r == r"\midrule" and i and rows[i - 1] == r)])
 
-    src = {"seen": "seen products", "held": r"seen products, new images$^\dagger$", "cal": "20 held-out products", "blind": "blind scores (ours)"}
+    src = {"seen": "seen products", "held": r"seen products, new images$^\dagger$", "oof": r"specimen cross-validation$^\ddagger$", "cal": "20 held-out products", "blind": "blind scores (ours)"}
     rows = []
     if "ussn-BH-held" in post:          # post hoc: same model trained without 20 % of the normal specimens
         T["ussn-B"]["held"] = post["ussn-BH-held"]["seen"]
+    if "control-B" in post:
+        T["ussn-B"]["oof"] = post["control-B"]["blind"]
     for n, name in (("ussn-S", "U-SSN-S"), ("ussn-B", "U-SSN-B"), ("vfm", "AnomalyVFM"), ("clip", "AnomalyCLIP")):
         rows += [r"\midrule"] if rows else []
         for i, s in enumerate(x for x in src if x in T[n]):
@@ -211,8 +217,9 @@ def render():
 
     f = lambda k: " & ".join((pct(U[k]["fpr"]), pct(U[k]["recall"]), pct(U[k]["worst"], 0))) if k in U else "-- & -- & --"   # noqa: E731
     U = R["tvar"]["ussn-B"]
+    U = U | {f"oof{k}": post["control-B"][f"n{k}"] for k in (1, 5)}
     write("fewshot", [f"{name} & {f(k + '1')} & {f(k + '5')} \\\\" for k, name in (
-        ("n", "Full rule, blind scores"), ("noshrink", "without shrinkage"), ("cal", "from 20 held-out products"), ("target", "target images only"))])
+        ("n", "Full rule, blind scores"), ("oof", r"specimen cross-validation$^\ddagger$"), ("noshrink", "without shrinkage"), ("cal", "from 20 held-out products"), ("target", "target images only"))])
 
     rows = []
     for n, name in (("clip", "AnomalyCLIP"), ("vfm", "AnomalyVFM"), ("abs-W", "SSN head, WideResNet-50"), ("abs-B", "SSN head, DINOv3-B"), ("ussn-B", "U-SSN-B")):

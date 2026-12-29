@@ -47,7 +47,8 @@ heads is within seed variation; their purpose is the threshold, not the ranking.
 
 \begin{table}[t]
 \centering\caption{Frozen 5\,\% thresholds by source, \nTvar{} unseen products (\%). P90 and Max are over the FPR
-of products. $^\dagger$Post hoc, model trained without these images.}\label{tab:thr}\vspace{2pt}
+of products. $^\dagger$Post hoc, model trained
+without these images. $^\ddagger$Post hoc control: same heads, folds of specimens instead of products.}\label{tab:thr}\vspace{2pt}
 \setlength\tabcolsep{3pt}\footnotesize
 \begin{tabular}{@{}llcccc@{}}\toprule
 Detector & Threshold from & FPR & Recall & P90 & Max\\\midrule
@@ -61,7 +62,13 @@ realises \N{tvar.ussn-B.seen.fpr}\,\% FPR instead of 5\,\%; blind scores give \N
 [\N{tvar.tests.C2.1}, \N{tvar.tests.C2.2}]). That comparison used training images for the seen products. We therefore
 repeated the study without 20\,\% of the normal specimens and set both thresholds on these: new images of seen products
 still give \N{posthoc.ussn-BH-held.seen.fpr}\,\%, blind scores \N{posthoc.ussn-BH-held.blind.fpr}\,\%.
-%CONTROL%
+The control isolates what matters (post hoc, planned before its result). We train the same $K$ heads with the same
+losses, but each skips a random quarter of the \emph{specimens} of every product instead of a quarter of the products, as
+in ordinary cross-validation. Ranking is the same (SR@5 \N{posthoc.control-B.sr}\,\%, AUROC \N{posthoc.control-B.auroc}\,\%), so
+blind heads add no more than any ensemble there. The threshold from their out-of-fold scores, however, realises
+\N{posthoc.control-B.blind.fpr}\,\% FPR instead of \N{tvar.ussn-B.blind.fpr}\,\% (difference in $|\mathrm{FPR}-5\,\%|$:
+\N{posthoc.control_gap.0} points [\N{posthoc.control_gap.1}, \N{posthoc.control_gap.2}]). At equal cost, holding out products
+rather than images decides whether the threshold carries over.
 
 The simpler alternative is to set 20 products aside. It was the comparator of the second test until we changed it, before
 scoring, to the seen-product threshold of current practice. Against it blind scores are not closer to 5\,\% on
@@ -81,13 +88,15 @@ scores; dotted: a Student-$t$ prediction limit from the target images alone.}\la
 \N{tvar.ussn-B.n1.recall}, \N{tvar.ussn-B.n5.recall} and \N{tvar.ussn-B.n20.recall}\,\% at a realised FPR of
 \N{tvar.ussn-B.n1.fpr}, \N{tvar.ussn-B.n5.fpr} and \N{tvar.ussn-B.n20.fpr}\,\%. Table~\ref{tab:few} takes the rule apart. What helps is subtracting the
 offset and replaying the procedure on source products: shrinkage adds little, and the 20 held-out products are at least as
-good a source as the blind scores. A Student-$t$ limit from the target images alone is competitive from $n=5$; source scores
+good a source as the blind scores. Ordinary cross-validation scores fail here too: they underestimate the spread
+between products, so the offset is hardly corrected. A Student-$t$ limit from the target images alone is competitive from $n=5$; source scores
 are needed below that. The rule needs only
 scores, so it also applies to a released detector: AnomalyVFM goes from \N{tvar.vfm.n0.recall}\,\% recall and a worst
 product at \N{tvar.vfm.n0.worst}\,\% FPR to \N{tvar.vfm.n5.recall}\,\% and \N{tvar.vfm.n5.worst}\,\% with $n=5$.
 
 \begin{table}[t]
-\centering\caption{Parts of the few-image rule, U-SSN-B, \nTvar{} unseen products (\%).}\label{tab:few}\vspace{2pt}
+\centering\caption{Parts of the few-image rule, U-SSN-B, \nTvar{} unseen products (\%).
+$^\ddagger$As in Table~\ref{tab:thr}.}\label{tab:few}\vspace{2pt}
 \setlength\tabcolsep{3pt}\footnotesize
 \begin{tabular}{@{}lcccccc@{}}\toprule
  & \multicolumn{3}{c}{$n=1$} & \multicolumn{3}{c}{$n=5$}\\\cmidrule(lr){2-4}\cmidrule(l){5-7}
