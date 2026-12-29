@@ -24,12 +24,14 @@ M) L=$USSN_RUNS/lists/source92_16k.txt; export HF_HOME=${HF_HOME_EXT:-$HF_HOME}
    for s in 0 1 2; do
      [ -f $USSN_RUNS/MATCH-B-s$s/heads.pt ] || $PY -m ussn.train --run MATCH-B-s$s --backbone dinov3_b --seed $s --subset $L \
        --heads configs/ussn/final.yaml --only abs U0 U1 U2 U3 --workers 16 --max-hours 1 || exit 1
-  done
+   done
    for m in src92 cal20; do score MATCH-B $m || exit 1; done
    score MATCH-B tvar --pixel abs --pixel-mean U || exit 1
    [ -f $USSN_RUNS/CLIPT-s2/epoch_15.pth ] || $PY tools/train_anomalyclip.py --repo $EXT/AnomalyCLIP --raw $VARIETY_RAW \
      --cache $USSN_RUNS/cache_clip16k --list $L --epochs 15 --seeds 0 1 2 --max-hours 1.2 || exit 1
    for m in cal20_normal60 tvar src92_normal60; do
+     need=$(case $m in tvar) echo 5.5;; src*) echo 0.8;; *) echo 0.3;; esac)
+     $PY -c "from ussn.gpu import check_budget; check_budget($need)" || exit 1      # hard cap of 72 h
      [ -f $USSN_RUNS/scores/CLIPT_$m.npz ] || $PY tools/score_external.py --model anomalyclip --manifest $m --raw $VARIETY_RAW \
        --repo $EXT/AnomalyCLIP --out $USSN_RUNS/scores/CLIPT_$m.npz --weights $USSN_RUNS/CLIPT-s{0,1,2}/epoch_15.pth || exit 1
    done ;;
