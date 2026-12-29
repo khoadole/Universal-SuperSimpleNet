@@ -112,3 +112,14 @@ in the paper.
   frozen rule is kept and this is reported as a limitation.
 * **AnomalyCLIP on MVTec AD** uses other weights than on the other sets; its thresholds there were wrongly
   taken from source scores of the first weights. They are recomputed with matching weights.
+* **Control for blindness (FINAL-BC, planned 2026-12-29 after an internal review, before its results).** Same K = 4
+  heads, losses, seeds and images per head as U-SSN-B, but each head skips a random quarter of the *specimens* of
+  every product, as in ordinary cross-validation. Out-of-fold scores then come from new specimens of known products.
+  It separates two effects: (a) ensembling, by SR@5 and AUROC on T_var against FINAL-B; (b) blindness to the
+  product, by the realised FPR of the out-of-fold threshold. If (a) is close to zero, the paper says that blind heads
+  do not improve ranking beyond an ensemble. The result is reported either way.
+* **Correction: exposure of T_var.** The 48 T_var products belong to the 120 training products of the development
+  split. The development models were trained on them and their source-side scores (seen and blind) were looked at
+  in the motivation analysis (D6). They were never evaluation products for a decision, and the final models were
+  neither trained nor calibrated on them. The paper states this, and the motivation numbers and figure are
+  recomputed on the 72 development products outside T_var.

@@ -10,6 +10,7 @@ import json
 import os
 import subprocess
 import time
+import zlib
 from pathlib import Path
 
 import numpy as np
@@ -29,6 +30,11 @@ def category_folds(categories, k, seed):
     """Category -> fold id; balanced random partition of the source categories."""
     order = np.random.default_rng(10_000 + seed).permutation(sorted(categories))
     return {str(c): i % k for i, c in enumerate(order)}
+
+
+def specimen_fold(key, k, seed):
+    """Fold of one physical specimen (all its views together), regardless of its product."""
+    return zlib.crc32(f"{seed}|{key.rsplit('/', 1)[0]}".encode()) % k
 
 
 def full_items(root, cats, source="variety"):
@@ -61,6 +67,7 @@ def main():
     ap.add_argument("--epochs", type=int, default=4)
     ap.add_argument("--batch", type=int, default=16)
     ap.add_argument("--folds", type=int, default=4)
+    ap.add_argument("--fold-by", choices=["product", "specimen"], default="product", help="specimen: control with ordinary cross-validation folds")
     ap.add_argument("--workers", type=int, default=12)
     ap.add_argument("--max-steps", type=int, default=0, help="stop early (benchmarks)")
     ap.add_argument("--max-hours", type=float, default=6.0)
@@ -87,7 +94,8 @@ def main():
         items += more
     cats = sorted({it["category"] for it in items})
     fold_of = category_folds(cats, a.folds, a.seed)
-    item_fold = torch.tensor([fold_of[it["category"]] for it in items])
+    item_fold = torch.tensor([fold_of[it["category"]] if a.fold_by == "product" else specimen_fold(it["key"], a.folds, a.seed)
+                              for it in items])
     assert not any(it["label"] and not it["mask"] for it in items), "unmasked anomaly in manifest"
     meta = {"args": vars(a), "folds": fold_of, "n_images": len(items), "n_categories": len(cats),
             "commit": subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip(),
