@@ -1,11 +1,55 @@
 # Universal-SuperSimpleNet
 
-Research code for a study of supervised, many-product anomaly detection: one small
-discriminative head on a frozen DINOv3 ViT-S/16, trained once on many industrial products
-with pixel masks and tested on products it never saw, without reference images.
+One supervised anomaly detector and one threshold for industrial products it has never seen.
+SuperSimpleNet's head is rebuilt on a frozen DINOv3 backbone and trained once on many products with defect
+masks (**U-SSN**). K heads each ignore one fold of the products; their scores on the ignored products set the
+threshold and correct a new product's score offset from zero or a few normal images.
 
-Built on [SuperSimpleNet](https://github.com/blaz-r/SuperSimpleNet) (MIT, see `LICENSE`).
-Work in progress: everything below is development evidence, not a final benchmark.
+Built on [SuperSimpleNet](https://github.com/blaz-r/SuperSimpleNet) (MIT, see `LICENSE`). Research code, unpublished.
+
+## Results
+
+48 Real-IAD Variety products locked until the method was frozen, three seeds, in percent. SR@5 is the recall at the one
+threshold that gives 5 % false positives over all products.
+
+| | AUROC | SR@5 | Pixel AP |
+|---|---|---|---|
+| AnomalyCLIP, released weights | 69.1 | 15.5 | 36.8 |
+| AnomalyVFM, released weights | 80.6 | 36.5 | 43.7 |
+| SuperSimpleNet, WideResNet-50, same training | 78.6 | 30.2 | 36.0 |
+| Same head on DINOv3 ViT-B | 85.0 | 44.0 | 50.5 |
+| **U-SSN-B** | **85.2** | **47.1** | **52.7** |
+
+At a 5 % target the source-only threshold gives 1.4 % false positives and 34.8 % recall, and 4.0 % and 56.2 % with five
+normal images. Limits: the released detectors were not trained on Variety, and on other imaging set-ups (Real-IAD,
+VisA, BTAD, MVTec AD) AnomalyVFM has the higher AUROC. See `docs/research/RESEARCH_STATUS.md`.
+
+## Reproduce
+
+```bash
+pip install -r requirements-ussn.txt          # Python 3.12; data layout: docs/research/REPRODUCIBILITY.md
+scripts/final.sh train B 0                    # also seeds 1 and 2, and size S
+scripts/final.sh score B
+scripts/external.sh anomalyvfm                # and anomalyclip; needs their official repositories
+scripts/posthoc.sh H; scripts/posthoc.sh W
+python analysis/make_paper_assets.py compute  # scores -> results/final/*.json
+python analysis/make_paper_assets.py render   # json -> LaTeX tables and numbers (works without data)
+docs/paper/build.sh
+pytest tests
+```
+
+| Path | Content |
+|---|---|
+| `ussn/` | Data, backbones and heads, joint trainer, scorer, metrics, calibration |
+| `analysis/`, `tools/` | Tables, figures, failure analysis; external detectors, benchmark |
+| `configs/ussn/`, `splits/final_v2.json` | Recipe and product roles |
+| `results/final/` | All final numbers |
+| `docs/research/` | Status, protocol, decisions, claims, failures, GPU ledger |
+| `docs/paper/icip2027/` | Manuscript draft |
+
+# Earlier pilots
+
+The rest of this page describes the first pilots (`train.py`), kept for the record.
 
 ## Layout
 

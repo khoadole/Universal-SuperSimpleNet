@@ -23,4 +23,9 @@ and up to 0.04 SR@5), which is why every comparison uses three replicates.
 rules on simulated products, and the disjointness of all image lists. Final-test lists cannot be
 loaded before the tag `protocol-v2-frozen-method` exists.
 
-**Tables and figures.** `analysis/make_paper_assets.py` rebuilds every number of the paper from score files.
+**Tables and figures.** `analysis/make_paper_assets.py compute` reads score files and writes `results/final/*.json`;
+`render` turns them into LaTeX and needs no data. `analysis/figures.py`, `tools/qualitative.py` (dataset images, not
+tracked), `analysis/failures.py` and `tools/benchmark.py` make the rest. The few numbers typed by hand in the text are
+listed in `PAPER_CLAIMS.md`.
+
+**GPU time.** 49.6 h on one RTX 5060 Ti in total; one final ViT-B run takes 2.8 h, ViT-S 1.9 h.

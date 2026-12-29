@@ -1,25 +1,29 @@
-# Research status
+# Research status (2026-12-29)
 
-Read this first when resuming. Protocol: `EXPERIMENT_PROTOCOL_V2.md`. Decisions: `EXPERIMENT_DECISIONS.md`.
-GPU ledger: `gpu_ledger.csv` (hard cap 72 h). Literature: `LITERATURE_REVIEW.md`.
+Read this first. Protocol: `EXPERIMENT_PROTOCOL_V2.md`. Decisions: `EXPERIMENT_DECISIONS.md`. Runs:
+`EXPERIMENT_LEDGER.csv`. GPU: `gpu_ledger.csv`, 49.6 h of the 72 h cap. Paper: `../paper/icip2027/`.
+Claims and evidence: `PAPER_CLAIMS.md`. Known weak points: `INTERNAL_REVIEW.md`.
 
-**Goal.** ICIP 2027 paper (deadline 31 March 2027, 5 pages + 1 of references, double-anonymous):
-one supervised model and one threshold for products never seen in training. No public release,
-push or submission without the owner's approval; commits carry no assistant attribution.
+**Question.** One supervised model and one threshold for products never seen in training.
 
-**Setup.** Environment `.venv` (local). Runs, scores and packed images are outside the repository;
-paths come from `scripts/env.local.sh` (not tracked). `ussn/` holds the experiment code.
+**Contributions of the paper.** (1) SuperSimpleNet rebuilt on frozen DINOv3 and trained on many products (the
+project author's own work); (2) evidence that a shared threshold that works on seen products fails on unseen
+ones, mostly through one offset per product; (3) product-blind heads; (4) source-only calibration for zero or few
+normal images of a new product.
 
-## Verified so far
+**Main results, 48 locked products, ViT-B, three seeds.**
 
-* A shared threshold costs about half the recall on 40 unseen products (E7 148k: 0.28 vs 0.55).
-* 78-93 % of that gap is one offset per product (oracle analysis, D2).
-* AnomalyVFM reproduced on 9,980 development images: macro AUROC 0.792 vs 0.793 published
-  (39 categories, per-category correlation 0.98). It has the same problem: SR@5 0.274 vs 0.508
-  with per-category thresholds.
+| | AUROC | SR@5 |
+|---|---|---|
+| SuperSimpleNet, WideResNet-50 (post hoc) | 78.6 | 30.2 |
+| same head on DINOv3 ViT-B | 85.0 | 44.0 |
+| U-SSN-B | 85.2 | 47.1 |
+| AnomalyVFM (released weights) | 80.6 | 36.5 |
 
-## Running / next
+C1 +3.1 points SR@5 [0.9, 7.5]; C2 39.8 points [30.4, 49.4], and 35.5 [26.3, 45.5] with new images of seen
+products. Source-only threshold at a 5 % target: 1.4 % FPR, 34.8 % recall; with five normal images 4.0 % and 56.2 %.
 
-1. EXP-C seed 0: head inputs without the product-level feature offset.
-2. EXP-B seeds 1-2: readout x loss ablation and category folds; then `analysis/stage2.py`.
-3. Decide the method; three replicates; full-scale training on the 92 final source categories.
+**What does not hold.** AnomalyVFM has the higher AUROC on Real-IAD, VisA, BTAD and MVTec AD. The blind heads do not
+improve ranking reliably over one head with the same losses. The zero-shot threshold is too strict.
+
+**Next, needs the owner.** See `CHECKLISTS.md`.
