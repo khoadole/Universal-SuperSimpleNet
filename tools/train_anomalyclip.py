@@ -45,7 +45,7 @@ class Cached(torch.utils.data.Dataset):
     def __init__(self, cache, label):
         n = len(label)
         self.g = np.load(cache / "global.npy")
-        self.p = np.memmap(cache / "patch.f16", np.float16, "r", shape=(n, TOKENS, DIM))
+        self.path = cache / "patch.f16"          # read whole blocks: page faults of a memmap are slow on a network disk
         self.m, self.y = np.load(cache / "mask.npy"), label
 
     def __len__(self):
@@ -53,7 +53,7 @@ class Cached(torch.utils.data.Dataset):
 
     def __getitem__(self, i):
         m = np.unpackbits(self.m[i], count=SIZE * SIZE).reshape(SIZE, SIZE)
-        return self.g[i], np.array(self.p[i]), m.astype(np.float32), self.y[i]
+        return self.g[i], np.fromfile(self.path, np.float16, TOKENS * DIM, offset=2 * TOKENS * DIM * int(i)).reshape(TOKENS, DIM), m.astype(np.float32), self.y[i]
 
 
 @torch.no_grad()
@@ -82,7 +82,7 @@ def main():
     ap.add_argument("--seeds", type=int, nargs="+", default=[0])
     ap.add_argument("--epochs", type=int, default=5)
     ap.add_argument("--max-steps", type=int, default=0)
-    ap.add_argument("--max-hours", type=float, default=2.0, help="per seed")
+    ap.add_argument("--max-hours", type=float, default=2.0, help="training of all seeds together")
     ap.add_argument("--prefix", default="CLIPT")
     a = ap.parse_args()
     items, cache, t0 = subset_items("datasets", a.list), Path(a.cache), time.time()
@@ -101,41 +101,42 @@ def main():
         log_gpu(f"{a.prefix}-encode", "train", time.time() - t0)
     data = Cached(cache, np.array([i["label"] for i in items]))
     focal, dice = FocalLoss(), BinaryDiceLoss()
-    for s, learner in learners.items():
-        out, t0 = RUNS / f"{a.prefix}-s{s}", time.time()
-        out.mkdir(parents=True, exist_ok=False)
-        log = open(out / "train.log", "a", buffering=1)
-        opt = torch.optim.Adam(list(learner.parameters()), lr=1e-3, betas=(0.5, 0.999))
-        dl = torch.utils.data.DataLoader(data, 8, shuffle=True, num_workers=12, pin_memory=True,
-                                         generator=torch.Generator().manual_seed(s))
-        learner.train()
-        step, tot = 0, np.zeros(2)
-        try:
-            for e in range(a.epochs):
-                for g, p, gt, y in dl:
-                    g, p, gt, y = g.cuda().float(), p.cuda().float(), gt.cuda(), y.cuda()
-                    g, p = g / g.norm(dim=-1, keepdim=True), p / p.norm(dim=-1, keepdim=True)
-                    t = text_features(net, learner)[0]
-                    li = F.cross_entropy(g @ t.T / 0.07, y.long())
+    outs = {s: RUNS / f"{a.prefix}-s{s}" for s in learners}
+    for o in outs.values():
+        o.mkdir(parents=True, exist_ok=False)
+    log, t0 = open(outs[a.seeds[0]] / "train.log", "a", buffering=1), time.time()
+    opts = {s: torch.optim.Adam(list(x.parameters()), lr=1e-3, betas=(0.5, 0.999)) for s, x in learners.items()}
+    # the seeds differ in their initial prompts and see the same batches, because reading the features is the bottleneck
+    dl = torch.utils.data.DataLoader(data, 8, shuffle=True, num_workers=12, pin_memory=True, prefetch_factor=4,
+                                     generator=torch.Generator().manual_seed(a.seeds[0]))
+    step, tot = 0, np.zeros((len(learners), 2))
+    try:
+        for e in range(a.epochs):
+            for g, p, gt, y in dl:
+                g, p, gt, y = g.cuda().float(), p.cuda().float(), gt.cuda(), y.cuda().long()
+                g, p = g / g.norm(dim=-1, keepdim=True), p / p.norm(dim=-1, keepdim=True)
+                for k, (s, learner) in enumerate(learners.items()):
+                    t = text_features(net, learner.train())[0]
+                    li = F.cross_entropy(g @ t.T / 0.07, y)
                     m = lib.get_similarity_map(lib.compute_similarity(p, t)[0][:, 1:], SIZE).permute(0, 3, 1, 2)
                     lm = 4 * (focal(m, gt) + dice(m[:, 1], gt) + dice(m[:, 0], 1 - gt))
-                    opt.zero_grad()
+                    opts[s].zero_grad()
                     (li + lm).backward()
-                    opt.step()
-                    step, tot = step + 1, tot + (float(li), float(lm))
-                    if step % 100 == 0 or a.max_steps:
-                        print(f"step {step}/{a.epochs * len(dl)} {time.time() - t0:.0f}s image {tot[0] / 100:.4f} map {tot[1] / 100:.4f}", file=log)
-                        tot[:] = 0
-                    if a.max_steps and step >= a.max_steps:
-                        break
-                    if time.time() - t0 > 3600 * a.max_hours:
-                        raise SystemExit("max-hours reached")
-                torch.save({"prompt_learner": learner.state_dict(), "epoch": e + 1, "args": vars(a)}, out / f"epoch_{e + 1}.pth")
-                if a.max_steps:
-                    break
-            print("done", round(time.time() - t0), "s", file=log)
-        finally:
-            log_gpu(f"{a.prefix}-s{s}", "train", time.time() - t0)
+                    opts[s].step()
+                    tot[k] += float(li), float(lm)
+                step += 1
+                if step % 100 == 0 or step == a.max_steps:
+                    print(f"step {step}/{a.epochs * len(dl)} {time.time() - t0:.0f}s image, map loss per seed {(tot / 100).round(4).tolist()}", file=log)
+                    tot[:] = 0
+                if a.max_steps and step >= a.max_steps:
+                    return
+                if time.time() - t0 > 3600 * a.max_hours:
+                    raise SystemExit("max-hours reached")
+            for s, learner in learners.items():
+                torch.save({"prompt_learner": learner.state_dict(), "epoch": e + 1, "args": vars(a)}, outs[s] / f"epoch_{e + 1}.pth")
+        print("done", round(time.time() - t0), "s", file=log)
+    finally:
+        log_gpu(f"{a.prefix}-s{'+'.join(map(str, a.seeds))}", "train", time.time() - t0)
 
 
 if __name__ == "__main__":

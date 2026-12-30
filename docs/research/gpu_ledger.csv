@@ -140,3 +140,13 @@ finished,run,kind,hours
 2026-12-30 05:21:52,score:FINAL-BC_cal20,eval,0.0348
 2026-12-30 05:42:48,score:FINAL-BC_tvar,eval,0.3474
 2026-12-30 05:45:24,score:FINAL-BC_tvar_shots,eval,0.0419
+2026-12-30 06:11:07,MATCH-B-s0,train,0.3609
+2026-12-30 06:32:53,MATCH-B-s1,train,0.3609
+2026-12-30 06:54:40,MATCH-B-s2,train,0.3609
+2026-12-30 07:09:06,score:MATCH-B_src92,eval,0.2388
+2026-12-30 07:11:31,score:MATCH-B_cal20,eval,0.0393
+2026-12-30 07:37:14,score:MATCH-B_tvar,eval,0.4271
+2026-12-30 09:14:01,CLIPT-encode,train,1.6107
+2026-12-30 10:26:24,CLIPT-s0,train,1.2019
+2026-12-30 10:29:07,CJ-encode,train,0.0114
+2026-12-30 10:31:37,CJ-timing-killed,train,0.0450

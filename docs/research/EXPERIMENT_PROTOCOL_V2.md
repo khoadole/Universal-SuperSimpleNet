@@ -130,3 +130,8 @@ in the paper.
   checkpoint, no selection on any score. Report: AUROC, SR@5, per-product recall and pixel AP, U-SSN-B against
   AnomalyCLIP with product bootstrap, and the realised FPR of the thresholds from the 20 calibration products and, if
   the GPU budget allows, from the source products. The result is reported whichever method is better.
+  *Change (2026-12-30, before any AnomalyCLIP checkpoint of this study was scored).* Reading the stored features from
+  the network disk takes about 1.2 s per batch, so 15 epochs do not fit the GPU budget; a first run was stopped after
+  1.8 epochs. AnomalyCLIP is trained for 5 epochs, 10,000 updates, against 4,054 in the official schedule (15 epochs on the
+  2,162 test images of VisA). The three seeds differ in their initial prompts and share the batches. T_var is scored
+  on up to 150 normal and 150 defective images per product, evenly spaced; our models are compared on the same images.
