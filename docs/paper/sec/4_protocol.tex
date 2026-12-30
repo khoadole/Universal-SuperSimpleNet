@@ -1,0 +1,75 @@
+\section{Leakage-Controlled Evaluation Protocol}
+\label{sec:protocol}
+
+Evaluating many-product supervised transfer requires stricter hygiene than standard per-category AD benchmarks.
+Pooling official train and test splits of source datasets maximizes defect supervision across products, but renders any evaluation on those same source categories incomparable with published unsupervised tables.
+Furthermore, multi-view datasets such as Real-IAD~\cite{wang2024realiad} and Real-IAD Variety~\cite{zhu2026realiadvariety} photograph each physical specimen from five viewpoints, and specimen identifiers can recur across defect-class folders; naive image-level splitting therefore leaks physical objects across splits.
+Finally, benchmarks consulted during recipe development (such as MVTec AD) cannot serve as unbiased final test sets.
+We address all three issues through a frozen, version-controlled split and evaluation protocol (Table~\ref{tab:splits}).
+
+\subsection{Dataset Partitioning and Specimen Grouping}
+\label{sec:protocol_splits}
+
+We construct disjoint category roles across Real-IAD Variety (160 categories)~\cite{zhu2026realiadvariety}, Real-IAD (30 categories)~\cite{wang2024realiad}, three independent third-party target benchmarks---VisA (12)~\cite{zou2022visa}, MPDD (6)~\cite{jezek2021mpdd}, and BTAD (3)~\cite{mishra2021btad}---and three development-monitoring benchmarks---MVTec AD (15)~\cite{bergmann2019mvtec}, MVTec LOCO (5)~\cite{bergmann2022loco}, and MVTec AD 2 (8)~\cite{heckler2025mvtecad2}:
+\begin{itemize}[leftmargin=*,nosep]
+    \item \textbf{Source training \& source validation (\texttt{S-train} / \texttt{S-val}):} 92 Real-IAD Variety categories (\texttt{Source-Variety}, abbreviated \texttt{Src-Var}) and 15 Real-IAD categories (\texttt{R-dev}). Within each source category, official train and test entries are pooled and partitioned $90\% / 10\%$ by \emph{(category, specimen ID)} across all class folders so that all five views of a physical specimen fall on the same side. All 3,235 unmasked anomalous entries present across Real-IAD Variety are excluded from \texttt{S-train} so defective pixels are never trained as normal. \texttt{S-val} is used solely for overfitting checks and fitting the global zero-shot threshold.
+    \item \textbf{Held-out-category validation (\texttt{V-cat}):} 20 unseen Variety categories (official test split for scoring, official train-normal split for calibration). Recipe decisions use only \texttt{V-cat} (and \texttt{R-dev} for Variety-only models).
+    \item \textbf{Known-rig final test (\texttt{T-var} and \texttt{R-test}):} 48 held-out Variety categories (\texttt{T-var}) and 15 held-out Real-IAD categories (\texttt{R-test}), scored strictly on their official test splits (with \texttt{R-test} capped at a fixed 600-image manifest per category across all methods). We train two primary source configurations: \textbf{M-VR} (\texttt{Source-Variety} + \texttt{R-dev}), for which both \texttt{T-var} and \texttt{R-test} are known-rig unseen products (63 categories), and \textbf{M-V} (\texttt{Source-Variety} only), for which \texttt{R-test} measures cross-rig transfer within the Real-IAD family.
+    \item \textbf{Independent external final test (\texttt{T-ext}):} Official test splits of VisA (12), MPDD (6), and BTAD (3)---21 categories never used in training or model selection, measuring unseen products under completely unseen acquisition set-ups.
+    \item \textbf{Development benchmarks (\texttt{D-ext}):} MVTec AD, MVTec LOCO, and MVTec AD 2 \texttt{test\_public}. Because these datasets informed earlier engineering iterations, they are excluded from final hypothesis tests and reported transparently in a dedicated development and failure-analysis table.
+\end{itemize}
+
+\begin{table}[t]
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{@{}llcp{2.75cm}@{}}
+    \toprule
+    \textbf{Tier / Split} & \textbf{Dataset} & \textbf{\#Cat} & \textbf{Protocol Role} \\
+    \midrule
+    \texttt{Src-Var} & Real-IAD Variety & 92 & Source train/val (90/10 by specimen) \\
+    \texttt{R-dev}   & Real-IAD         & 15 & Source (M-VR) / cross-rig val (M-V) \\
+    \texttt{V-cat}   & Real-IAD Variety & 20 & Known-rig held-out validation \\
+    \midrule
+    \texttt{T-var}   & Real-IAD Variety & 48 & Final test (known rig) \\
+    \texttt{R-test}  & Real-IAD         & 15 & Final test (known: M-VR / unseen: M-V) \\
+    \texttt{T-ext}   & VisA/MPDD/BTAD   & 12/6/3 & Independent external final test \\
+    \midrule
+    \texttt{D-ext}   & MVTec/LOCO/AD2   & 15/5/8 & Dev monitoring \& failure analysis \\
+    \bottomrule
+  \end{tabular}
+  \caption{Dataset partitioning and role assignment. Source categories never overlap with validation or final-test categories. All final-test tiers (\texttt{T-var}, \texttt{R-test}, \texttt{T-ext}) are frozen and scored once per checkpoint after recipe selection completes.}
+  \label{tab:splits}
+\end{table}
+
+\paragraph{Automated leakage and overlap checks.}
+Before any training or final-test run, automated assertions verify: (1) pairwise disjointness of category sets across \texttt{S-train}/\texttt{S-val}, \texttt{V-cat}, \texttt{T-var}, and \texttt{R-test}; (2) zero specimen-ID intersection between \texttt{S-train} and \texttt{S-val}; (3) zero exact-hash (MD5) or near-duplicate perceptual-hash image overlap between source manifests and final-test manifests; (4) zero unmasked anomalous images in \texttt{S-train}; and (5) strict separation between calibration train-normals and scored test images.
+Because some category names recur across benchmarks (e.g., \texttt{pcb1--4} in VisA, \texttt{connector} in MPDD) and Real-IAD Variety contains product families with sibling types in \texttt{Source-Variety}, we report every macro average both over all categories and excluding overlapping product families.
+
+\subsection{Baselines and Fairness Controls}
+\label{sec:protocol_baselines}
+
+A major pitfall in cross-product AD papers is comparing methods with unequal label access without qualification.
+We group every baseline by supervision regime and test-time inputs:
+\begin{itemize}[leftmargin=*,nosep]
+    \item \textbf{Training-free sanity floor:} WinCLIP~\cite{jeong2023winclip} (class name input, no defect training).
+    \item \textbf{Synthetic-only zero-shot VFM:} AnomalyVFM~\cite{fucka2026anomalyvfm} (RADIO and DINOv3 ViT-L backbones adapted on $\sim$10k synthetic defects, no real industrial anomalies). Because AnomalyVFM uses \emph{less} real supervision than \method{}, losing to it falsifies the value of many-product real supervision.
+    \item \textbf{Auxiliary-supervised zero-shot CLIP:} AnomalyCLIP~\cite{zhou2024anomalyclip} and AdaptCLIP-Zero~\cite{gao2026adaptclip}, using released checkpoints trained on MVTec AD test masks (1,725 images; valid for all non-MVTec final targets). To separate model architecture from training-data volume, we include a \textbf{matched-source anchor} (\method{}-MVTec) trained on the exact same 1,725 MVTec images.
+    \item \textbf{Internal controlled baselines:} Original SuperSimpleNet recipe (WideResNet-50~\cite{zagoruyko2016wrn}, absolute readout) and frozen DINOv2 ViT-S/14~\cite{oquab2024dinov2} trained on identical source manifests and optimization steps.
+\end{itemize}
+All external baselines are re-executed by us on the exact same test manifests at their published input resolutions (after verifying reproduction of a published reference score within 1.0\,pt).
+For unified metric computation, all predicted anomaly maps are bilinearly resized to $256 \times 256$ against nearest-neighbor ground-truth masks in one shared evaluation script.
+
+\subsection{Metrics, Replicates, and Statistical Testing}
+\label{sec:protocol_stats}
+
+\paragraph{Metrics.}
+We report per-category macro-averaged Image AUROC (I-AUROC, abbreviated I-AUC in tables), Image AP (I-AP), Pixel AUROC (P-AUROC, abbreviated P-AUC), Pixel AP (P-AP), and AUPRO (FPR $\le 0.30$), with full per-metric breakdowns including I-AP in the supplementary material.
+To evaluate cross-product score consistency for global thresholding, we additionally report: (i) the across-category standard deviation of mean normal scores ($\text{SD}_{\text{norm}}$), and (ii) \emph{category-balanced pooled I-AUROC}, computed by pooling equal counts of normal and anomalous images sampled from every category without per-category score normalization.
+For $K$-normal-shot calibration, we report recall at realized FPR $\le 1\%$ and $\le 5\%$ averaged over 20 random draws of $K$ train-normal images per category.
+
+\paragraph{Replicates and hypothesis tests.}
+Because multi-product training exhibits non-trivial run-to-run variance across seeds and data shuffling, we train $5$ independent replicates for the primary \method{} (M-VR) model and $3$ replicates for every ablation and secondary arm, using a fixed schedule ($E=4$, last checkpoint, no per-run epoch cherry-picking).
+Every table reports replicate mean $\pm$ SD.
+For paired comparisons between two arms over categories, we compute per-category differences of replicate means, evaluate significance with a two-sided Wilcoxon signed-rank test across categories, and estimate 95\% confidence intervals via hierarchical bootstrap (10,000 resamples over replicates and categories).
+All step-controlled ablations keep $E=4$ fixed and match optimization steps via manifest length so the MultiStepLR learning-rate schedule never confounds arm comparisons.

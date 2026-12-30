@@ -1,0 +1,276 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage{times}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc}
+
+% Academic, colorblind-friendly palette
+\definecolor{frozenFill}{HTML}{EAF3FB}
+\definecolor{frozenBorder}{HTML}{2B6CB0}
+\definecolor{frozenBg}{HTML}{F5F9FD}
+
+\definecolor{trainFill}{HTML}{FFF4E6}
+\definecolor{trainBorder}{HTML}{C05621}
+\definecolor{trainBg}{HTML}{FFFBF5}
+
+\definecolor{readoutFill}{HTML}{E6F7F2}
+\definecolor{readoutBorder}{HTML}{1D7A67}
+\definecolor{readoutBg}{HTML}{F3FBF8}
+
+\definecolor{ioFill}{HTML}{F3F4F6}
+\definecolor{ioBorder}{HTML}{4B5563}
+
+\definecolor{lossFill}{HTML}{FDF2F8}
+\definecolor{lossBorder}{HTML}{9D174D}
+
+\definecolor{sgFill}{HTML}{FEE2E2}
+\definecolor{sgBorder}{HTML}{B91C1C}
+
+\definecolor{arrowCol}{HTML}{334155}
+
+\begin{document}
+\begin{tikzpicture}[
+    font=\sffamily\small,
+    >=Stealth,
+    line/.style={->, line width=0.85pt, draw=arrowCol},
+    lossline/.style={->, line width=0.75pt, dashed, draw=lossBorder},
+    box/.style={
+        rectangle, rounded corners=3.5pt, line width=0.8pt,
+        align=center, inner xsep=4.5pt, inner ysep=4.5pt
+    },
+    io/.style={box, fill=ioFill, draw=ioBorder},
+    frozen/.style={box, fill=frozenFill, draw=frozenBorder},
+    train/.style={box, fill=trainFill, draw=trainBorder},
+    readout/.style={box, fill=readoutFill, draw=readoutBorder},
+    subpill/.style={
+        rectangle, rounded corners=2.5pt, line width=0.65pt,
+        fill=white, align=center, inner xsep=3.5pt, inner ysep=3pt,
+        font=\sffamily\scriptsize
+    },
+    lossbox/.style={
+        rectangle, rounded corners=3pt, line width=0.7pt, dashed,
+        fill=lossFill, draw=lossBorder, align=center,
+        inner xsep=5pt, inner ysep=3pt, font=\sffamily\scriptsize
+    },
+    sgpill/.style={
+        rectangle, rounded corners=2pt, line width=0.65pt,
+        fill=sgFill, draw=sgBorder, text=sgBorder,
+        font=\sffamily\bfseries\scriptsize, inner xsep=2.8pt, inner ysep=1.2pt
+    },
+    catcircle/.style={
+        circle, draw=trainBorder, fill=white, line width=0.8pt,
+        inner sep=1.2pt, font=\sffamily\bfseries\footnotesize, text=trainBorder
+    },
+    dim/.style={
+        font=\sffamily\scriptsize, text=gray!75!black,
+        fill=white, fill opacity=0.9, text opacity=1, inner sep=1pt
+    },
+    grpLabel/.style={font=\sffamily\bfseries\scriptsize, anchor=north west}
+]
+
+% ========================
+% 1. INPUT IMAGE
+% ========================
+\node[io, minimum width=1.55cm, minimum height=1.55cm] (input) {
+    \textbf{Input}\\[2pt]
+    {\scriptsize $I\!\in\!\mathbb{R}^{3\times 512^2}$}\\[1pt]
+    {\scriptsize ImageNet}\\
+    {\scriptsize norm}
+};
+
+% ========================
+% 2. FROZEN BACKBONE & FUSION
+% ========================
+\node[frozen, right=0.58cm of input, minimum width=2.25cm, minimum height=2.25cm] (vit) {
+    \textbf{DINOv3 ViT-S/16}\\[2pt]
+    {\scriptsize RoPE, $32\times 32$ tokens}\\[1pt]
+    {\scriptsize Block 11 pruned}\\[3pt]
+    {\scriptsize\textbf{Tap Blocks $\{6,10\}$}}\\[-1pt]
+    {\scriptsize (raw, no final LN)}
+};
+
+\node[frozen, right=0.88cm of vit, minimum width=2.25cm, minimum height=2.25cm] (fuse) {
+    \textbf{Feature Fusion}\\[2pt]
+    {\scriptsize Bilinear $\to 64\times 64$}\\[1pt]
+    {\scriptsize Concat ($768$ ch)}\\[1pt]
+    {\scriptsize $3\times 3$ AvgPool}\\[3pt]
+    {\scriptsize\textbf{Per-Img RMS Norm}}\\[-1pt]
+    {\scriptsize $\hat{F} = \frac{\alpha}{\mathrm{RMS}(\tilde{F})}\tilde{F}$}
+};
+
+% ========================
+% 3. TRAINABLE HEADS
+% ========================
+\node[train, right=1.18cm of fuse, minimum width=1.68cm, minimum height=1.60cm] (adapt) {
+    \textbf{Shared}\\[-1pt]
+    \textbf{Adaptor}\\[2pt]
+    {\scriptsize $\mathrm{Conv}_{1\times 1}$}\\[1pt]
+    {\scriptsize $768\!\to\!384$}
+};
+
+% Split point after adaptor
+\coordinate (zsplit) at ($(adapt.east)+(0.95cm,0)$);
+
+% Upper branch: Seg Head
+\node[train, anchor=west, minimum width=3.05cm, minimum height=1.32cm] (seg) at ($(zsplit)+(0.32cm, 1.25cm)$) {
+    \textbf{Segmentation Head}\\[2pt]
+    {\scriptsize $\mathrm{Conv}_{1\times 1}\ (384\!\to\!1024)$ + BN + LReLU}\\[1pt]
+    {\scriptsize $\mathrm{Conv}_{1\times 1}\ (1024\!\to\!1)$}
+};
+
+% Concat node & Lower branch: Cls Decoder
+\node[catcircle] (cat) at ($(zsplit)+(0.44cm, -1.25cm)$) {$\oplus$};
+
+\node[train, right=0.45cm of cat, minimum width=2.22cm, minimum height=1.32cm] (cls) {
+    \textbf{Cls Decoder}\\[2pt]
+    {\scriptsize $\mathrm{Conv}_{5\times 5}\ (385\!\to\!128)$}\\[1pt]
+    {\scriptsize BN + ReLU}
+};
+
+% ========================
+% 4. READOUT & POST-PROCESSING
+% ========================
+\coordinate (msplit) at ($(seg.east)+(0.95cm, 0)$);
+
+% Upper right: Pixel Map
+\node[readout, anchor=west, minimum width=3.35cm, minimum height=1.32cm] (mapout) at ($(msplit)+(0.58cm, 0)$) {
+    \textbf{Pixel Anomaly Map} $\hat{P}$\\[2pt]
+    {\scriptsize Bilinear $\to 512^2$, Gauss $\sigma\!=\!4$}\\[1pt]
+    {\scriptsize $\hat{P} = \sigma(\cdot) \in [0,1]^{512\times 512}$}
+};
+
+% Lower right: Image-Score Readout (aligned with mapout)
+\node[readout, anchor=west, minimum width=3.35cm, minimum height=1.68cm] (readout) at ($(mapout.west)+(0, -2.50cm)$) {
+    \textbf{Image-Score Readout}\\[2pt]
+    {\scriptsize \texttt{abs} (258-d): $[u_{\max}, u_{\text{avg}}, m_{\max}, m_{\text{avg}}]$}\\[1pt]
+    {\scriptsize \texttt{contrast} (130-d): $[u_{\max}\!-\!u_{\text{avg}},$}\\[-1pt]
+    {\scriptsize $\mathrm{Top}_{1\%}(M)\!-\!\mathrm{Med}(M), m_{\max}\!-\!\mathrm{Med}(M)]$}\\[2pt]
+    {\scriptsize Linear $(w^\top r\!+\!b) \to S=\sigma(s)$}
+};
+
+% ========================
+% 5. DEPLOYMENT MODES (FAR RIGHT)
+% ========================
+\node[subpill, draw=readoutBorder, anchor=west, minimum width=2.70cm, minimum height=1.22cm] (rankbox) at ($(readout.east |- mapout.center)+(1.20cm, -0.22cm)$) {
+    \textbf{Zero-Ref Ranking}\\[2pt]
+    $S = \sigma(s)$ or deployed\\
+    $C = S\cdot(\mathrm{Top}_{1\%}\!-\!\mathrm{Med})(\hat{P}_{\text{in}})$
+};
+
+\node[subpill, draw=ioBorder, below=0.52cm of rankbox, minimum width=2.65cm, minimum height=1.28cm] (threshbox) {
+    \textbf{Pass/Fail Threshold}\\[2pt]
+    Global (\texttt{S-val} normals)\\
+    or $K$-Normal-Shot\\
+    ($\hat{\mu}_K\!+\!k\hat{\sigma}_K$ / Conformal)
+};
+
+% ========================
+% BACKGROUND GROUP CONTAINERS
+% ========================
+\begin{scope}[on background layer]
+    % Frozen group
+    \node[
+        rectangle, rounded corners=5pt, dashed, line width=0.8pt,
+        draw=frozenBorder, fill=frozenBg,
+        fit=(vit)(fuse), inner xsep=7pt, inner ysep=16pt,
+        yshift=3pt
+    ] (grpFrozen) {};
+    \node[grpLabel, text=frozenBorder] at ($(grpFrozen.north west)+(3pt,-2.5pt)$) {Frozen Backbone (19.81M params)};
+
+    % Trainable group
+    \node[
+        rectangle, rounded corners=5pt, dashed, line width=0.8pt,
+        draw=trainBorder, fill=trainBg,
+        fit=(adapt)(seg)(cls)(cat), inner xsep=7pt, inner ysep=15pt,
+        yshift=3pt
+    ] (grpTrain) {};
+    \node[grpLabel, text=trainBorder] at ($(grpTrain.north west)+(3pt,-2.5pt)$) {Trainable Heads (1.93M params)};
+
+    % Readout group
+    \node[
+        rectangle, rounded corners=5pt, dashed, line width=0.8pt,
+        draw=readoutBorder, fill=readoutBg,
+        fit=(mapout)(readout), inner xsep=7pt, inner ysep=15pt,
+        yshift=3pt
+    ] (grpReadout) {};
+    \node[grpLabel, text=readoutBorder] at ($(grpReadout.north west)+(3pt,-2.5pt)$) {Readout \& Post-Processing};
+
+    % Deployment group
+    \node[
+        rectangle, rounded corners=5pt, line width=0.8pt,
+        draw=ioBorder, fill=ioFill,
+        fit=(rankbox)(threshbox), inner xsep=6.5pt, inner ysep=15pt,
+        yshift=3pt
+    ] (grpDeploy) {};
+    \node[grpLabel, text=ioBorder] at ($(grpDeploy.north west)+(3pt,-2.5pt)$) {Inference \& Calibration};
+\end{scope}
+
+% ========================
+% TRAINING LOSS BOXES (CLEARLY OUTSIDE GROUPS)
+% ========================
+\node[lossbox, above=0.45cm of grpTrain.north, xshift=1.25cm] (lossSeg) {
+    \textbf{Mask Supervision:} $\mathcal{L}_{\text{seg}} + \lambda_{\text{flat}}\mathcal{L}_{\text{flat}}$
+    \enspace vs.\ Max-Pooled GT $\hat{Y} \in \{0,1\}^{64^2}$
+};
+
+\node[lossbox, below=0.45cm of grpReadout.south] (lossImg) {
+    \textbf{Image Supervision:} $\mathcal{L}_{\text{img}} + \lambda_{\text{var}}\mathcal{L}_{\text{var}}$
+    \enspace (multi-product batches)
+};
+
+% ========================
+% ARROWS & TENSOR DIMENSIONS
+% ========================
+% Input -> ViT -> Fuse -> Adaptor
+\draw[line] (input.east) -- (vit.west);
+\draw[line] (vit.east) -- node[above, dim, yshift=1pt]{$2\!\times\!384$} node[below, dim, yshift=-1pt]{$32^2$} (fuse.west);
+\draw[line] (fuse.east) -- node[above, dim, yshift=1pt]{$\hat{F}$} node[below, dim, yshift=-1pt]{$768\!\times\!64^2$} (adapt.west);
+
+% Adaptor -> Z split -> Seg & Cls concat
+\draw[line, -] (adapt.east) -- node[above, dim, yshift=1pt, pos=0.48]{$Z$} node[below, dim, yshift=-1pt, pos=0.48]{$384\!\times\!64^2$} (zsplit);
+\draw[line] (zsplit) |- (seg.west);
+\draw[line] (zsplit) |- (cat.west);
+
+% Seg -> M split -> Pixel Map
+\draw[line, -] (seg.east) -- node[above, dim, yshift=1pt, pos=0.45]{$M$} node[below, dim, yshift=-1pt, pos=0.45]{$1\!\times\!64^2$} (msplit);
+\draw[line] (msplit) -- (mapout.west);
+
+% M -> stop-grad -> Cls Concat (clean horizontal corridor at y = 0)
+\coordinate (sgCorridor) at ($(msplit)+(0, -1.25cm)$);
+\draw[line] (msplit) -- (sgCorridor) -| (cat.north);
+\node[sgpill] at ($(cat.north |- sgCorridor)!0.50!(sgCorridor)$) {$\mathrm{sg}(M)$};
+
+% Concat -> Cls Decoder -> Readout
+\draw[line] (cat.east) -- node[above, dim, yshift=1pt]{$385$} (cls.west);
+\draw[line] (cls.east) -- node[above, dim, yshift=1pt, pos=0.52]{$U$} node[below, dim, yshift=-1pt, pos=0.52]{$128\!\times\!64^2$} (readout.west);
+
+% M -> stop-grad -> Image-Score Readout
+\draw[line] (sgCorridor) |- ([yshift=14pt]readout.west);
+\node[sgpill] at ($(sgCorridor)+(0, -0.45cm)$) {$\mathrm{sg}$};
+
+% Map & Readout -> Deployment (routed cleanly in the gutter between grpReadout and grpDeploy)
+\coordinate (deployGutter) at ($(grpReadout.east)!0.50!(grpDeploy.west)$);
+\draw[line] (mapout.east) -- (mapout.east -| deployGutter) |- ([yshift=10pt]rankbox.west);
+\draw[line] (readout.east) -- (readout.east -| deployGutter) |- ([yshift=-10pt]rankbox.west);
+\node[dim] at ($(grpReadout.east |- mapout.east)+(0, 0.22cm)$) {$\hat{P}$};
+\node[dim] at ($(deployGutter |- readout.east)+(0, 0.22cm)$) {$S$};
+\draw[line] (rankbox.south) -- node[right, dim, xshift=1pt]{$C$} (threshbox.north);
+
+% Training loss arrows (dashed)
+\draw[lossline] (seg.north) -- (seg.north |- lossSeg.south);
+\draw[lossline] (readout.south) -- (readout.south |- lossImg.north);
+
+% ========================
+% COMPACT LEGEND BAR
+% ========================
+\node[font=\sffamily\scriptsize, anchor=west, text=gray!75!black] at ($(input.west |- lossImg.center)$) {
+    \tikz[baseline=-2pt]\draw[fill=frozenFill, draw=frozenBorder, line width=0.65pt, rounded corners=1.2pt] (0,0) rectangle (0.28,0.17); Frozen \quad
+    \tikz[baseline=-2pt]\draw[fill=trainFill, draw=trainBorder, line width=0.65pt, rounded corners=1.2pt] (0,0) rectangle (0.28,0.17); Trainable \quad
+    \tikz[baseline=-2pt]\draw[fill=readoutFill, draw=readoutBorder, line width=0.65pt, rounded corners=1.2pt] (0,0) rectangle (0.28,0.17); Readout \quad
+    \tikz[baseline=-2.5pt]\node[rectangle, rounded corners=1.5pt, line width=0.6pt, fill=sgFill, draw=sgBorder, text=sgBorder, font=\sffamily\bfseries\tiny, inner xsep=2.2pt, inner ysep=0.8pt]{sg}; Stop-grad \quad
+    \tikz[baseline=-2pt]\draw[lossline] (0,0.08) -- (0.42,0.08); Train loss only \quad
+    $\oplus$ Channel concat
+};
+
+\end{tikzpicture}
+\end{document}

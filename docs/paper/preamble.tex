@@ -1,10 +1,29 @@
 %
-% --- inline annotations
+% --- packages & formatting helpers (loaded before hyperref) ---
 %
+\usepackage{multirow}
+\usepackage{array}
+
+% --- inline annotations for draft placeholders (no final results yet) ---
 \newcommand{\red}[1]{{\color{red}#1}}
 \newcommand{\todo}[1]{{\color{red}#1}}
 \newcommand{\TODO}[1]{\textbf{\color{red}[TODO: #1]}}
-% --- disable by uncommenting  
+\newcommand{\pending}[1]{{\color{BrickRed}\textit{[TBD: #1]}}}
+\newcommand{\tbd}{--}
+% --- disable annotations for camera-ready by uncommenting: ---
 % \renewcommand{\TODO}[1]{}
 % \renewcommand{\todo}[1]{#1}
+% \renewcommand{\pending}[1]{}
 
+% --- consistent math & notation macros ---
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\cL}{\mathcal{L}}
+\newcommand{\cD}{\mathcal{D}}
+\newcommand{\cX}{\mathcal{X}}
+\newcommand{\norm}[1]{\left\lVert #1 \right\rVert}
+\newcommand{\rms}{\operatorname{RMS}}
+\newcommand{\topone}{\operatorname{Top}_{1\%}}
+\newcommand{\med}{\operatorname{Med}}
+\newcommand{\var}{\operatorname{Var}}
+\newcommand{\sg}{\operatorname{sg}}
+\newcommand{\method}{U-SSN}

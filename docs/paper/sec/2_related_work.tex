@@ -1,0 +1,32 @@
+\section{Related Work}
+\label{sec:related}
+
+We organize prior work along four axes and explicitly separate training protocols so that methods with different target-data access are never conflated.
+
+\paragraph{Per-category and discriminative anomaly detection.}
+Classical industrial AD trains one model per product category using only normal training images.
+Memory-bank methods such as PatchCore~\cite{roth2022patchcore} achieve strong accuracy via coreset nearest-neighbor search over frozen pretrained patch features, while discriminative feature-perturbation methods such as SimpleNet~\cite{liu2023simplenet} train a compact adaptor and discriminator on Gaussian-noised features for fast inference.
+SuperSimpleNet~\cite{rolih2024supersimplenet,rolih2025nolabel} extends SimpleNet with Perlin-masked feature noise, coupled segmentation and classification heads with gradient stopping, and a unified formulation spanning unsupervised, weakly supervised, and fully supervised per-category training.
+Our architecture inherits SuperSimpleNet's compact discriminative head design, but moves from per-category training on WideResNet-50~\cite{zagoruyko2016wrn} to a single shared checkpoint trained with real masks across many products on frozen DINOv3 features and tested on \emph{unseen} products.
+
+\paragraph{Multi-class unified unsupervised AD (Setting A).}
+Starting with UniAD~\cite{you2022uniad}, multi-class unified AD trains a single model without defect labels on the normal sets of all target categories and evaluates on those same categories.
+Recent foundation-model reconstruction approaches such as Dinomaly~\cite{guo2025dinomaly} and Dinomaly2~\cite{guo2025dinomaly2} achieve near-saturated performance using DINOv2~\cite{oquab2024dinov2} and DINOv3~\cite{simeoni2025dinov3} encoders, while CRAS~\cite{chen2025cras} adapts SimpleNet-style synthesis to multi-class normal-only training via class centers.
+Crucially, Real-IAD Variety~\cite{zhu2026realiadvariety} documents that naive discriminative feature-noise detectors degrade sharply as the number of jointly trained classes scales from 30 to 160.
+Our setting differs fundamentally from Setting~A: we assume \emph{zero} normal training images from the target product during representation/head training, and instead leverage supervised defect masks from distinct source products.
+Accordingly, we cite Setting~A methods for context and do not compare them directly against unseen-product detectors.
+
+\paragraph{Zero-shot and class-generalizable AD (Setting B).}
+Zero-shot AD aims to score unseen products without target training data.
+Training-free methods such as WinCLIP~\cite{jeong2023winclip} match multi-scale CLIP features against textual normality/anomaly prompts.
+Auxiliary-supervised CLIP adapters---including AnomalyCLIP~\cite{zhou2024anomalyclip}, AdaCLIP~\cite{cao2024adaclip}, AA-CLIP~\cite{ma2025aaclip}, and AdaptCLIP~\cite{gao2026adaptclip}---fine-tune prompts or lightweight adapters using real pixel masks from one benchmark (typically MVTec AD~\cite{bergmann2019mvtec} or VisA~\cite{zou2022visa}) and transfer to unseen datasets.
+Most recently, AnomalyVFM~\cite{fucka2026anomalyvfm} adapts purely visual foundation models (RADIO, DINOv2, DINOv3) using parameter-efficient adapters trained exclusively on synthetic defects, setting a strong zero-shot benchmark without real industrial anomalies.
+Reference-based class-generalizable methods such as ResAD~\cite{yao2024resad} and few-shot AdaptCLIP~\cite{gao2026adaptclip} further condition inference on 1--8 normal reference images of the target product.
+
+Our work sits directly in Setting~B, but examines a regime complementary to prior literature: rather than adapting a ViT-L backbone on $\sim$1.7k auxiliary images or synthetic data alone, we train a $<2$M-parameter discriminative head on a frozen ViT-S/16 backbone across $\sim$100+ real-annotated source products, and explicitly separate \emph{known-rig} unseen products from \emph{unknown-rig} transfer.
+Because supervision levels differ across families (training-free, synthetic-only, small auxiliary real masks, and many-product real masks), our evaluation protocol pairs full-source runs with a matched-source (MVTec-trained) anchor so that architectural effects and data-access effects are clearly separated.
+
+\paragraph{Cross-product score alignment and threshold calibration.}
+Ranking metrics (AUROC, AP) are invariant to per-category monotone score shifts, but practical deployment requires setting concrete decision thresholds.
+Prior studies such as CADA~\cite{guo2024cada} and HierCore~\cite{heo2025hiercore} highlight that normal-image score distributions drift significantly across categories under unified reconstruction and memory-bank models, degrading global-threshold F1.
+We investigate this problem for \emph{unseen} products in a discriminative head, testing whether a within-image contrast readout and variance-regularized training losses reduce normal-score spread across categories and improve both global and $K$-normal-shot calibrated operating points.

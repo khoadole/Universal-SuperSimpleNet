@@ -1,0 +1,161 @@
+\section{Method}
+\label{sec:method}
+
+We formulate class-generalizable industrial defect detection as training a single discriminative model $f_\theta$ on a pooled set of pixel-annotated source products $\cD_{\text{src}} = \{(I_n, Y_n, y_n)\}_{n=1}^{N}$, where $I_n \in \R^{3 \times H \times W}$ is an RGB image, $Y_n \in \{0,1\}^{H \times W}$ is a binary defect mask, and $y_n = \mathbb{I}[\max Y_n > 0]$ is the image-level label.
+At test time, $f_\theta$ is applied directly to products whose categories never appeared in $\cD_{\text{src}}$, producing a pixel anomaly map and an image-level score without requiring target reference images or category identifiers.
+An overview of the \method{} pipeline is shown in Fig.~\ref{fig:pipeline}.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig1_pipeline.pdf}
+  \caption{Overview of \method{}. Only the shared bottleneck adaptor, segmentation head, and classification decoder (1.93M parameters total) are trained on pooled multi-product pixel masks; the DINOv3 ViT-S/16 encoder (19.81M parameters after pruning block~11) remains completely frozen. Dashed arrows denote training-only supervision losses; \texttt{sg} denotes stop-gradient.}
+  \label{fig:pipeline}
+\end{figure*}
+
+\subsection{Frozen Backbone and Per-Image RMS Normalization}
+\label{sec:method_backbone}
+
+Given an input image resized to $H \times W = 512 \times 512$ and standardized with ImageNet statistics, we extract dense patch features using a frozen \textbf{DINOv3 ViT-S/16}~\cite{simeoni2025dinov3} pretrained on LVD-1689M.
+Because DINOv3 uses rotary positional embeddings (RoPE), inference at $512 \times 512$ requires no positional-embedding interpolation and produces a $32 \times 32$ spatial token grid (with CLS and register tokens discarded in spatial feature output).
+We tap raw intermediate outputs (without final LayerNorm) from transformer blocks $\mathcal{L} = \{6, 10\}$ (0-indexed), discarding the final block~11 which concentrates high-level semantic identity at the expense of fine spatial precision; pruning blocks beyond index~10 leaves 19.81M frozen parameters.
+
+Following SuperSimpleNet's multi-layer aggregation convention~\cite{rolih2024supersimplenet}, each selected feature map is bilinearly resized to a common spatial grid $H_f \times W_f = 64 \times 64$ (we ablate retaining the native $32 \times 32$ grid to save head compute), concatenated along channels into $F_{\text{cat}} \in \R^{768 \times 64 \times 64}$, and smoothed with a $3 \times 3$ stride-1 average pooling layer to aggregate local neighborhood context, yielding $\tilde{F} \in \R^{768 \times 64 \times 64}$.
+
+\paragraph{Per-image global RMS normalization.}
+Across distinct industrial products, frozen transformer features exhibit substantial scalar gain shifts: the per-image feature magnitude varies by up to $\sim 2\times$ across categories while the ratio between feature mean and standard deviation stays nearly constant.
+Per-patch $\ell_2$ normalization would remove this gain shift but simultaneously destroy per-patch feature norms, which carry useful anomaly cues.
+Instead, we apply a whole-map per-image RMS normalization:
+\begin{align}
+  \rms(\tilde{F}) &= \sqrt{\frac{1}{C H_f W_f} \sum_{c=1}^{C} \sum_{h=1}^{H_f} \sum_{w=1}^{W_f} \tilde{F}_{c,h,w}^{2} + \epsilon}, \nonumber \\
+  \hat{F} &= \frac{\alpha}{\rms(\tilde{F})} \, \tilde{F},
+  \label{eq:rms_norm}
+\end{align}
+with $\epsilon = 10^{-6}$ and a fixed global scalar $\alpha$ equal to the training-set mean per-image RMS ($\alpha \approx 5.45$ on Real-IAD Variety).
+Multiplying back $\alpha$ preserves the global activation scale seen by the downstream head and optimizer while eliminating scalar inter-product gain variation and retaining relative spatial and channel magnitudes.
+
+\subsection{Shared Bottleneck Adaptor and Discriminative Heads}
+\label{sec:method_heads}
+
+\paragraph{Shared rank-reducing adaptor.}
+Original SuperSimpleNet uses a square $C \to C$ linear projection applied only to segmentation features in its journal variant~\cite{rolih2025nolabel}.
+In a pooled multi-product regime, a full-rank linear map preserves product-identity directions, and routing raw frozen features directly into the classification branch allows the image scorer to shortcut on product appearance.
+We therefore project $\hat{F}$ through a single linear $1 \times 1$ convolution that halves the channel dimension:
+\begin{equation}
+  Z = A(\hat{F}) = \operatorname{Conv}_{1\times 1}(\hat{F}) \in \R^{384 \times H_f \times W_f},
+  \label{eq:adaptor}
+\end{equation}
+and feed $Z$ into \emph{both} the segmentation and classification branches.
+
+\paragraph{Segmentation and classification heads.}
+The segmentation head maps $Z$ to raw pixel anomaly logits $M \in \R^{1 \times H_f \times W_f}$ via a two-layer $1 \times 1$ convolutional MLP:
+\begin{equation}
+  \begin{aligned}
+    M &= \operatorname{Conv}_{1\times 1}^{(1024 \to 1)}\!\Bigl(
+      \operatorname{LeakyReLU}_{0.2}\bigl( \\
+      &\qquad \operatorname{BN}(\operatorname{Conv}_{1\times 1}^{(384 \to 1024)}(Z))\bigr)\Bigr).
+  \end{aligned}
+  \label{eq:seg_head}
+\end{equation}
+The classification decoder concatenates $Z$ with a gradient-stopped copy of $M$, $[Z;\, \sg(M)] \in \R^{385 \times H_f \times W_f}$, and applies a $5 \times 5$ convolutional block ($\operatorname{Conv}_{5\times 5} \to \operatorname{BN} \to \operatorname{ReLU}$) to produce a $128$-channel map $U \in \R^{128 \times H_f \times W_f}$.
+Let $u_{\max}, u_{\text{avg}} \in \R^{128}$ denote global max and average pooling of $U$, and let $m_{\max}, m_{\text{avg}} \in \R$ denote global max and average pooling of $M$.
+
+\paragraph{Absolute vs.\ within-image contrast readout.}
+A linear scorer $s = w^\top r + b$ produces the image-level anomaly logit $s \in \R$.
+We compare two readout vectors $r$:
+\begin{itemize}[leftmargin=*,nosep]
+    \item \textbf{Absolute readout (\texttt{abs}):} Following SuperSimpleNet,
+    \begin{equation}
+      r_{\text{abs}} = \bigl[\, u_{\max};\; u_{\text{avg}};\; \sg(m_{\max});\; \sg(m_{\text{avg}}) \,\bigr] \in \R^{258}.
+      \label{eq:readout_abs}
+    \end{equation}
+    Because $r_{\text{abs}}$ reads absolute feature and map magnitudes, unseen products with distinct background textures or geometry can induce large additive shifts in baseline normal scores.
+    \item \textbf{Within-image contrast readout (\texttt{contrast}):} Every term is formed as a spatial difference inside the same image, canceling additive per-product offsets by construction:
+    \begin{equation}
+      \begin{aligned}
+        r_{\text{con}} = \bigl[\, &u_{\max} - u_{\text{avg}};\; \sg\bigl(\topone(M) - \med(M)\bigr); \\
+        &\sg\bigl(m_{\max} - \med(M)\bigr) \,\bigr] \in \R^{130},
+      \end{aligned}
+      \label{eq:readout_contrast}
+    \end{equation}
+    where $\topone(M)$ is the mean of the highest $1\%$ spatial entries of $M$ and $\med(M)$ is the spatial median of $M$.
+\end{itemize}
+Across the adaptor, segmentation head, classification decoder, and linear scorer, \method{} contains only \textbf{1.93M trainable parameters}, and checkpoints store only these lightweight heads (excluding the frozen backbone).
+
+\subsection{Pooled Multi-Product Training Objective}
+\label{sec:method_loss}
+
+\paragraph{Max-pooled mask supervision.}
+Downsampling $512 \times 512$ binary defect masks to the $64 \times 64$ head grid via bilinear interpolation followed by a $0.5$ threshold erases thin scratches and hairline cracks ($< 4$\,px wide), turning defective pixels into false-normal targets while the image label remains anomalous.
+We instead downsample ground-truth masks via adaptive max pooling:
+\begin{equation}
+  \hat{Y} = \mathbb{I}\!\left[\operatorname{AdaptiveMaxPool2d}_{(H_f, W_f)}(Y) > 0.5\right]
+  \label{eq:mask_pool}
+\end{equation}
+in $\{0,1\}^{H_f \times W_f}$, marking a grid cell as anomalous whenever any constituent ground-truth pixel is defective.
+During training, we apply synchronized geometric and mild photometric augmentations (horizontal/vertical flips with $p=0.5$, random $90^\circ$ rotations with $p=0.75$, and brightness/contrast jitter $\pm 0.12$ with $p=0.3$) to both images and masks to weaken pose- and orientation-based product memorization.
+
+\paragraph{Segmentation loss.}
+With pixel probabilities $P = \sigma(M)$, let $\Omega_0$ and $\Omega_1$ index normal ($\hat{Y}_i = 0$) and anomalous ($\hat{Y}_i = 1$) cells in a mini-batch.
+Following SuperSimpleNet, we combine pixel-wise focal loss~\cite{lin2017focal} ($\gamma = 4$) with class-separated truncated $\ell_1$ hinge losses (margin $\tau = 0.5$):
+\begin{equation}
+  \begin{aligned}
+    \cL_{\text{seg}} = \cL_{\text{focal}}(P, \hat{Y})
+    &+ \frac{1}{|\Omega_0|}\sum_{i \in \Omega_0} \max(0,\, M_i + \tau) \\
+    &+ \frac{1}{|\Omega_1|}\sum_{i \in \Omega_1} \max(0,\, -M_i + \tau).
+  \end{aligned}
+  \label{eq:loss_seg}
+\end{equation}
+
+\paragraph{Image-level and calibration losses.}
+Let $p_n = \sigma(s_n)$ and $y_n \in \{0,1\}$ denote the predicted anomaly probability and label of image $n$ in a globally shuffled, product-interleaved mini-batch of size $B=16$.
+In the baseline configuration (\texttt{abs} without calibration terms), $\cL_{\text{img}}$ is standard binary focal loss $\cL_{\text{focal}}(p, y)$ ($\gamma=4$).
+In the calibrated configuration (\texttt{contrast} + calibration losses), we add three terms targeting cross-product score stability:
+\begin{enumerate}[leftmargin=*,nosep]
+    \item \textbf{Class-balanced image focal loss:} Multi-product pools such as Real-IAD Variety are heavily skewed toward anomalous samples ($\sim 80\%$), inflating baseline normal scores. We weight positive and negative samples inversely by their batch counts $N_+$ and $N_-$:
+    \begin{equation}
+      \begin{aligned}
+        \cL_{\text{img}}^{\text{bal}} = \frac{1}{2}\biggl(
+          &\frac{1}{\max(N_+,1)}\sum_{n: y_n=1} \ell_{\text{focal}}(p_n, 1) \\
+          &+ \frac{1}{\max(N_-,1)}\sum_{n: y_n=0} \ell_{\text{focal}}(p_n, 0)
+        \biggr).
+      \end{aligned}
+      \label{eq:loss_img_bal}
+    \end{equation}
+    \item \textbf{Cross-product normal-score variance penalty:} Because a mixed-product mini-batch contains normal images from multiple distinct categories, the in-batch variance of normal probabilities estimates cross-product baseline drift:
+    \begin{equation}
+      \cL_{\text{var}} = \var\bigl(\{p_n : y_n = 0\}\bigr) \quad (\text{for } N_- \ge 2).
+      \label{eq:loss_norm_var}
+    \end{equation}
+    \item \textbf{Normal-map flatness penalty:} To suppress spurious high-contrast activations on benign geometric edges of unseen parts, we penalize the spatial variance of $\sigma(M_n)$ on normal images:
+    \begin{equation}
+      \cL_{\text{flat}} = \frac{1}{\max(N_-,1)} \sum_{n: y_n=0} \var_{\text{spatial}}\bigl(\sigma(M_n)\bigr).
+      \label{eq:loss_map_flat}
+    \end{equation}
+\end{enumerate}
+The total training objective is
+\begin{equation}
+  \cL = \cL_{\text{seg}} + \cL_{\text{img}} + \lambda_{\text{var}}\cL_{\text{var}} + \lambda_{\text{flat}}\cL_{\text{flat}},
+  \label{eq:loss_total}
+\end{equation}
+with $\lambda_{\text{var}} = \lambda_{\text{flat}} = 0$ in the plain variant and $\lambda_{\text{var}} = \lambda_{\text{flat}} = 1.0$ in the calibrated variant.
+All models are trained with AdamW ($\text{lr}_{\text{adapt}} = 10^{-4}$, $\text{lr}_{\text{seg}} = \text{lr}_{\text{dec}} = 2 \times 10^{-4}$, weight decay $10^{-5}$ on the heads) for $E = 4$ epochs with a multi-step schedule (milestones $\lfloor 0.8E \rfloor, \lfloor 0.9E \rfloor$, $\gamma = 0.4$, yielding full learning rate for epochs 1--3 and $0.16\times$ for epoch~4).
+Unlike original SuperSimpleNet, synthetic Perlin feature noise is disabled in our primary supervised protocol so real defect supervision is isolated cleanly.
+
+\subsection{Inference, Deployed Score, and \texorpdfstring{$K$}{K}-Normal Calibration}
+\label{sec:method_infer}
+
+At inference, the segmentation logit map $M$ is bilinearly upsampled to $512 \times 512$, smoothed with a Gaussian kernel ($\sigma = 4$), and passed through a sigmoid to obtain the pixel anomaly map $\hat{P} \in [0,1]^{512\times 512}$.
+For threshold-free ranking evaluation (zero-reference), we score images with $S = \sigma(s)$ and also record the deployed composite statistic
+\begin{equation}
+  C = S \cdot \Bigl(\topone(\hat{P}_{\text{in}}) - \med(\hat{P}_{\text{in}})\Bigr),
+  \label{eq:deployed_score}
+\end{equation}
+where $\hat{P}_{\text{in}}$ discards a $5\%$ border crop on all four sides to avoid boundary artifacts.
+
+To convert continuous scores into pass/fail decisions on an unseen product without using target anomaly labels or test normals, we compare three thresholding rules:
+\begin{itemize}[leftmargin=*,nosep]
+    \item \textbf{Global threshold (zero-shot):} A single quantile threshold fit on held-out source normal images (\texttt{S-val}).
+    \item \textbf{$K$-normal-shot parametric threshold:} Given $K \in \{5, 10, 20, 30, 60\}$ target train-normal images, $\tau_K = \max\!\bigl(\hat{\mu}_K + k \hat{\sigma}_K,\, \max_{j \le K} C_j\bigr)$, where $\hat{\mu}_K, \hat{\sigma}_K$ are the sample mean and standard deviation over the $K$ calibration scores and $k \ge 0$ is a multiplier swept to achieve the target operating FPR.
+    \item \textbf{$K$-normal-shot conformal maximum:} $\tau_K^{\text{conf}} = \max_{j \le K} C_j$, which provides a distribution-free expected false-positive rate upper bound of $1/(K+1)$ under exchangeability (e.g., $16.7\%$ at $K=5$, $3.2\%$ at $K=30$, $1.6\%$ at $K=60$, noting that multi-view specimen correlation can reduce the effective sample size).
+\end{itemize}
+Throughout our evaluation, threshold-free ranking metrics are strictly labeled \emph{zero-reference}, while thresholded metrics using $K$ target normals are labeled \emph{$K$-normal-shot}.
