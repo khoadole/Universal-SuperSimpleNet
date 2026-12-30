@@ -28,4 +28,4 @@ loaded before the tag `protocol-v2-frozen-method` exists.
 tracked), `analysis/failures.py` and `tools/benchmark.py` make the rest. The few numbers typed by hand in the text are
 listed in `PAPER_CLAIMS.md`.
 
-**GPU time.** 49.6 h on one RTX 5060 Ti in total; one final ViT-B run takes 2.8 h, ViT-S 1.9 h.
+**GPU time.** 67.6 h on one RTX 5060 Ti in total; one final ViT-B run takes 2.8 h, ViT-S 1.9 h.

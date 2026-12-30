@@ -1,7 +1,7 @@
-# Research status (2026-12-29)
+# Research status (2026-12-30)
 
 Read this first. Protocol: `EXPERIMENT_PROTOCOL_V2.md`. Decisions: `EXPERIMENT_DECISIONS.md`. Runs:
-`EXPERIMENT_LEDGER.csv`. GPU: `gpu_ledger.csv`, 49.6 h of the 72 h cap. Paper: `../paper/icip2027/`.
+`EXPERIMENT_LEDGER.csv`. GPU: `gpu_ledger.csv`, 67.6 h of the 72 h cap; no further runs planned. Paper: `../paper/icip2027/`.
 Claims and evidence: `PAPER_CLAIMS.md`. Known weak points: `INTERNAL_REVIEW.md`.
 
 **Question.** One supervised model and one threshold for products never seen in training.
@@ -23,7 +23,11 @@ normal images of a new product.
 C1 +3.1 points SR@5 [0.9, 7.5]; C2 39.8 points [30.4, 49.4], and 35.5 [26.3, 45.5] with new images of seen
 products. Source-only threshold at a 5 % target: 1.4 % FPR, 34.8 % recall; with five normal images 4.0 % and 56.2 %.
 
+**Added after an internal review (post hoc, planned before their results).** With the same heads but folds of
+specimens instead of products, ranking is the same and the source threshold gives 39.3 % FPR instead of 1.4 %. With the
+same 16,000 training images, SR@5 is 45.3 for our SSN head, 45.9 for U-SSN and 19.9 for AnomalyCLIP.
+
 **What does not hold.** AnomalyVFM has the higher AUROC on Real-IAD, VisA, BTAD and MVTec AD. The blind heads do not
-improve ranking reliably over one head with the same losses. The zero-shot threshold is too strict.
+improve ranking over an ordinary ensemble. 20 held-out products calibrate about as well as blind scores. The zero-shot threshold is too strict.
 
 **Next, needs the owner.** See `CHECKLISTS.md`.

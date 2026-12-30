@@ -1,0 +1,25 @@
+# MVTec AD (15 products, no MVTec image in training) after training on 25 Real-IAD products; one run each, August 2026.
+# Copied from the evaluation log of the earlier research code. Columns: image AUROC, pixel AUROC, AUPRO, ...
+########## E13-realiad25 ##########
+  backbone   : timm:convnext_tiny.dinov3_lvd1689m [1, 2] @(256, 256)  grid 64x64
+  MEAN                        0.7875      0.8818      0.8301      0.3296      0.3859      0.0329
+########## E2-realiad25 ##########
+  backbone   : timm:convnext_base.dinov3_lvd1689m [2, 3] @(512, 512)  grid 64x64
+########## E2-realiad25 ##########
+  backbone   : timm:convnext_base.dinov3_lvd1689m [2, 3] @(512, 512)  grid 64x64
+  MEAN                        0.8851      0.9035      0.8708      0.4061      0.4372      0.0329
+########## E7-realiad25 ##########
+  backbone   : timm:vit_small_patch16_dinov3.lvd1689m [6, 10] @(512, 512)  grid 64x64
+  MEAN                        0.9321      0.8905      0.8763      0.4266      0.4531      0.0329
+########## E1-vits[8,11]@512 ##########
+  backbone   : timm:vit_small_patch16_dinov3.lvd1689m [8, 11] @(512, 512)  grid 64x64
+  MEAN                        0.9333      0.8969      0.8773      0.4198      0.4536      0.0329
+########## E6-vits[8,11]LN@512 ##########
+  backbone   : timm:vit_small_patch16_dinov3.lvd1689m [8, 11] @(512, 512)  grid 64x64
+  MEAN                        0.9081      0.8964      0.8737      0.3956      0.4428      0.0329
+########## B4-cnxB[1,2]@256 ##########
+  backbone   : timm:convnext_base.dinov3_lvd1689m [1, 2] @(256, 256)  grid 64x64
+  MEAN                        0.8811      0.8933      0.8486      0.3655      0.4095      0.0329
+########## WRN50-noref@256 ##########
+  backbone   : wide_resnet50_2 ['layer2', 'layer3'] @(256, 256)  grid 64x64
+  MEAN                        0.7333      0.8531      0.7414      0.2976      0.3472      0.0329

@@ -6,6 +6,8 @@ Files are in `results/final/`; `\N{file.key}` in the LaTeX source points to the 
 |---|---|---|
 | DINOv3 features raise SR@5 of the same head on unseen products | `posthoc: abs-B_vs_W` +13.8 [4.3, 21.4]; `dev`: 23.6 -> 33.9 | supported; T_var row is post hoc |
 | U-SSN-B beats the same head with the original loss (C1) | `tvar: tests.C1` +3.1 [0.9, 7.5], 3/3 seeds | registered, passed |
+| With the same training images our detector beats AnomalyCLIP on unseen products of this set-up | `posthoc: match-abs_vs_clip` SR@5 +25.4 [19.7, 31.6], AUROC +10.9 [8.6, 13.3] | supported; one competitor, post hoc, planned before its results |
+| Threshold failure grows with how closely the model fits its products | `posthoc: match-ussn.seen` 15.4 %, `match-clip.seen` 5.8 %, `tvar: ussn-B.seen` 48.4 % | observation, not a test |
 | Holding out products, not images, makes the source threshold carry over | `posthoc: control-B, control_gap`: 39.3 against 1.4 % FPR at a 5 % target, 30.7 points [22.2, 40.0], same heads, losses and cost | supported; post hoc, planned before its result |
 | Blind heads improve ranking | `tvar: tests.SR_vs_cal` +1.1 [-0.4, 3.3]; `posthoc: ussn-B_vs_control` SR@5 -0.4 [-1.5, 1.3], AUROC +0.4 [0.1, 0.7] | **not** claimed; an ensemble does the same |
 | Seen-product thresholds fail on new products (C2) | `tvar: tests.C2`; `posthoc: ussn-BH-held` (images not trained on) | registered, passed; flaw found and checked |
@@ -21,6 +23,6 @@ Files are in `results/final/`; `\N{file.key}` in the LaTeX source points to the 
 **Never claim:** first use of DINOv3 or of cross-fitting, first report of threshold failure, a guarantee on false
 alarms, state of the art outside Real-IAD Variety, or a matched win over AnomalyVFM (it was not trained on Variety).
 
-**Numbers typed by hand in the text:** head and total parameters (`cost.json`), t0 = 0.92 (`tools/qualitative.py`), the
+**Numbers typed by hand in the text:** 93.2 % on MVTec AD (`earlier_mvtec_transfer.txt`), 90.4 % (`mvtec: ussn-S.auroc`), head and total parameters (`cost.json`), t0 = 0.92 (`tools/qualitative.py`), the
 failure paragraph (`per_product.csv`), r of about 0.8 and 0.5 (`dev: motivation.r_dev, r_source`), tau of about 0.1 and 0.4
 (ProductPrior on seen and blind scores of FINAL-B), 59 categories (CRESS), and dataset counts (`splits/final_v2.json`).

@@ -21,7 +21,7 @@ our port of SuperSimpleNet with its original loss, trained on the same images. I
 point is the same head on the WideResNet-50~\cite{zagoruyko2016wrn} features of SuperSimpleNet in the same pipeline;
 the published model is trained per product and also uses synthetic noise.
 AnomalyVFM~\cite{fucka2026anomalyvfm} and AnomalyCLIP~\cite{zhou2024anomalyclip} use released weights,
-which were not trained on Variety; they are references, not matched baselines. Their thresholds use 60 normal images
+which were not trained on Variety; they are references. A matched comparison follows below. Their thresholds use 60 normal images
 per source product.
 
 \begin{table}[t]
@@ -46,6 +46,24 @@ The gain is modest, and about two thirds of it comes from the calibration losses
 heads is within seed variation; their purpose is the threshold, not the ranking.
 
 \begin{table}[t]
+\centering\caption{Same 16{,}000 training images for all methods, \nTvar{} unseen products (\%, mean{\tiny$\pm$}SD of 3
+seeds).}\label{tab:match}\vspace{2pt}
+\setlength\tabcolsep{3pt}\footnotesize
+\begin{tabular}{@{}lcccc@{}}\toprule
+ & AUROC & SR@5 & Per prod. & Pixel AP\\\midrule
+\tabrows{matched}\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Same training data (Table~\ref{tab:match}).} To separate the method from the data we retrained AnomalyCLIP with its
+official losses and schedule on 16{,}000 images of the 92 products and our models on the same images (post hoc, planned
+before the results). The new data help AnomalyCLIP (\N{tvar.clip.auroc} to \N{posthoc.match-clip.auroc}\,\% AUROC), but our port
+of SuperSimpleNet leads by \N{posthoc.match-abs_vs_clip.auroc.0} points of AUROC
+[\N{posthoc.match-abs_vs_clip.auroc.1}, \N{posthoc.match-abs_vs_clip.auroc.2}] and
+\N{posthoc.match-abs_vs_clip.sr.0} of SR@5 [\N{posthoc.match-abs_vs_clip.sr.1}, \N{posthoc.match-abs_vs_clip.sr.2}]. AnomalyCLIP
+trains only text prompts on frozen CLIP features, ours a head on dense features.
+
+\begin{table}[t]
 \centering\caption{Frozen 5\,\% thresholds by source, \nTvar{} unseen products (\%). P90 and Max are over the FPR
 of products. $^\dagger$Post hoc, model trained
 without these images. $^\ddagger$Post hoc control: same heads, folds of specimens instead of products.}\label{tab:thr}\vspace{2pt}
@@ -68,7 +86,9 @@ in ordinary cross-validation. Ranking is the same (SR@5 \N{posthoc.control-B.sr}
 blind heads add no more than any ensemble there. The threshold from their out-of-fold scores, however, realises
 \N{posthoc.control-B.blind.fpr}\,\% FPR instead of \N{tvar.ussn-B.blind.fpr}\,\% (difference in $|\mathrm{FPR}-5\,\%|$:
 \N{posthoc.control_gap.0} points [\N{posthoc.control_gap.1}, \N{posthoc.control_gap.2}]). At equal cost, holding out products
-rather than images decides whether the threshold carries over.
+rather than images decides whether the threshold carries over. The failure depends on how closely a model fits its
+training products: the seen-product threshold gives \N{posthoc.match-ussn.seen.fpr}\,\% when U-SSN-B is trained on 16{,}000 images,
+and only \N{posthoc.match-clip.seen.fpr}\,\% for the retrained AnomalyCLIP, which fits little and ranks poorly.
 
 The simpler alternative is to set 20 products aside. It was the comparator of the second test until we changed it, before
 scoring, to the seen-product threshold of current practice. Against it blind scores are not closer to 5\,\% on
@@ -120,7 +140,8 @@ $^\ddagger$As in Table~\ref{tab:thr}.}\label{tab:few}\vspace{2pt}
 that SuperSimpleNet was designed for with DINOv3 ViT-B raises SR@5 of the same head by about ten points on unseen
 products. The calibration losses and blind heads help only on the transformer features; on WideResNet-50 they do not raise SR@5.
 DINOv2 ViT-S is better than DINOv3 ViT-S and comes within about a point of the four times larger DINOv3 ViT-B, so the
-gain is not specific to DINOv3.
+gain is not specific to DINOv3. Trained on 25 Real-IAD products in an earlier single run, the ViT-S model reached 93.2\,\%
+AUROC on MVTec AD, a set we had used for model choice, and 90.4\,\% when trained on Variety: the training set-up matters as well.
 
 \textbf{What did not help.} On development data, partly with one seed, we also tried to remove the offset inside the detector. Centring or
 instance-normalising the features, mixing feature statistics between images, stronger photometric and geometric

@@ -156,3 +156,8 @@ finished,run,kind,hours
 2026-12-30 10:39:43,CT-s0+1+2,train,0.0000
 2026-12-30 10:40:30,CT-encode,train,0.0103
 2026-12-30 10:40:59,CT-s0+1+2,train,0.0080
+2026-12-30 11:03:09,CLIPM-encode,train,0.1878
+2026-12-30 11:49:45,CLIPM-s0+1+2,train,0.7766
+2026-12-30 11:56:29,anomalyclip:CLIPT_cal20_normal60,eval,0.1111
+2026-12-30 16:14:37,anomalyclip:CLIPT_tvar,eval,4.3006
+2026-12-30 16:42:02,anomalyclip:CLIPT_src92_normal60,eval,0.4550

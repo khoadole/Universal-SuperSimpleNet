@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
-from study import RUNS, exists, external, few_shot, mean_stats, ours, scores, stats, target_only, zero_shot  # noqa: E402
+from study import RUNS, Rep, exists, external, few_shot, mean_stats, ours, scores, stats, target_only, zero_shot  # noqa: E402
 from ussn import metrics as M                                                                    # noqa: E402
 from ussn.scores import SR, macro_auroc                                                          # noqa: E402
 
@@ -118,6 +118,17 @@ def compute(part):
             gap = lambda i: abs(fo[i].mean() - .05) - abs(fb[i].mean() - .05)   # noqa: E731
             res["control_gap"] = (float(gap(np.arange(len(fo)))), *map(float, np.percentile([gap(i) for i in ix], [2.5, 97.5])))
             res["ussn-B_vs_control"] = {"sr": M.bootstrap_diff(x, y, SR(), n=1000), "auroc": M.bootstrap_diff(x, y, macro_auroc, n=1000)}
+        if exists("CLIPT_tvar"):              # the same 16,000 training images for AnomalyCLIP and our models
+            E, C, S = (scores(f"CLIPT_{x}") for x in ("tvar", "cal20_normal60", "src92_normal60"))
+            nor = lambda sc, j: {c: v[0] for c, v in sc.data(j).items()}   # noqa: E731
+            clip = [Rep(E.data(j), seen=nor(S, j), cal=nor(C, j), pixel=tuple(np.nanmean(np.array(E.pixel[n]), 0)))
+                    for j, n in enumerate(E.names)]
+            res["match-clip"] = ranking(clip) | thresholds(clip)
+            for n, h in (("abs", "abs"), ("ussn", "U")):
+                d = ours("MATCH-B", [f"MATCH-B-s{s}" for s in SEEDS], "tvar", h)
+                res[f"match-{n}"] = ranking(d) | thresholds(d)
+                x, y = [r.data for r in d], [r.data for r in clip]
+                res[f"match-{n}_vs_clip"] = {"sr": M.bootstrap_diff(x, y, SR(), n=1000), "auroc": M.bootstrap_diff(x, y, macro_auroc, n=1000)}
         for ev, (e, _) in SETS.items():
             if exists(f"FINAL-W_{e}"):
                 d = ours("FINAL-W", [f"FINAL-W-s{s}" for s in SEEDS], e, "abs")
@@ -214,6 +225,13 @@ def render():
             label = src[s] if n.startswith("ussn") or s != "blind" else "92 source products"
             rows.append(f"{name if i == 0 else ''} & {label} & {pct(m['fpr'])} & {pct(m['recall'])} & {pct(m['p90'], 0)} & {pct(m['worst'], 0)} \\\\")
     write("threshold", rows)
+
+    if "match-clip" in post:
+        rows = []
+        for n, name in (("clip", "AnomalyCLIP, retrained"), ("abs", "SSN head, DINOv3-B (ours)"), ("ussn", "U-SSN-B")):
+            m = post[f"match-{n}"]
+            rows.append(f"{name} & " + " & ".join(pct(m[k]) + f"{{\\tiny$\\pm${pct(m[k + '_sd'])}}}" for k in ("auroc", "sr", "oracle", "pixap")) + r" \\")
+        write("matched", rows)
 
     f = lambda k: " & ".join((pct(U[k]["fpr"]), pct(U[k]["recall"]), pct(U[k]["worst"], 0))) if k in U else "-- & -- & --"   # noqa: E731
     U = R["tvar"]["ussn-B"]

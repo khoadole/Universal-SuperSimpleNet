@@ -20,6 +20,10 @@ threshold that gives 5 % false positives over all products.
 | Same head on DINOv3 ViT-B | 85.0 | 44.0 | 50.5 |
 | **U-SSN-B** | **85.2** | **47.1** | **52.7** |
 
+With the same 16,000 training images for all: AnomalyCLIP (retrained) SR@5 19.9, our SSN head on DINOv3 ViT-B 45.3, U-SSN-B 45.9.
+With the same heads but cross-validation over images instead of products, the source threshold gives 39.3 % false positives
+instead of 1.4 %; ranking is the same, so product-blind heads serve the threshold, not the ranking.
+
 At a 5 % target the source-only threshold gives 1.4 % false positives and 34.8 % recall, and 4.0 % and 56.2 % with five
 normal images. Limits: the released detectors were not trained on Variety, and on other imaging set-ups (Real-IAD,
 VisA, BTAD, MVTec AD) AnomalyVFM has the higher AUROC. See `docs/research/RESEARCH_STATUS.md`.
@@ -31,7 +35,7 @@ pip install -r requirements-ussn.txt          # Python 3.12; data layout: docs/r
 scripts/final.sh train B 0                    # also seeds 1 and 2, and size S
 scripts/final.sh score B
 scripts/external.sh anomalyvfm                # and anomalyclip; needs their official repositories
-scripts/posthoc.sh H; scripts/posthoc.sh W
+for x in H C M W; do scripts/posthoc.sh $x; done
 python analysis/make_paper_assets.py compute  # scores -> results/final/*.json
 python analysis/make_paper_assets.py render   # json -> LaTeX tables and numbers (works without data)
 docs/paper/build.sh

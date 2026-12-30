@@ -9,5 +9,5 @@
 | 6 | Row renamed "SSN head, WideResNet-50"; all differences from the published model listed |
 | 7 | Stated in the method section |
 | 8 | Experiment FINAL-BC (folds of specimens instead of products): ranking is the same (SR@5 47.5 against 47.1), but its out-of-fold threshold gives 39.3 % FPR against 1.4 %. The paper now says that blindness serves the threshold only |
-| 9 | AnomalyCLIP retrained on the same 16,000 images as our models; running. AdaptCLIP and ResAD remain undone |
+| 9 | AnomalyCLIP retrained on the same 16,000 images as our models: AUROC 71.8 against 82.7, SR@5 19.9 against 45.3 (SSN head) and 45.9 (U-SSN). AdaptCLIP and ResAD remain undone |
 | 10 | The method was frozen, so the rule is kept; stated as a limitation |
