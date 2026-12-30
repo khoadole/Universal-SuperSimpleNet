@@ -41,19 +41,38 @@ class Images(torch.utils.data.Dataset):
         return self.tf(Image.open(self.raw / it["key"]).convert("RGB")), np.packbits(m), i
 
 
-class Cached(torch.utils.data.Dataset):
-    def __init__(self, cache, label):
-        n = len(label)
-        self.g = np.load(cache / "global.npy")
-        self.path = cache / "patch.f16"          # read whole blocks: page faults of a memmap are slow on a network disk
-        self.m, self.y = np.load(cache / "mask.npy"), label
+class Cached:
+    """All patch features in memory as int8, half in RAM and half on the GPU. Only their direction is used, so every
+    token has its own scale; the cosine to the float16 original is above 0.999."""
 
-    def __len__(self):
-        return len(self.y)
+    def __init__(self, cache, label, chunk=100):
+        n, self.path = len(label), cache / "patch.f16"
+        self.g, self.m, self.y = torch.from_numpy(np.load(cache / "global.npy")), np.load(cache / "mask.npy"), torch.from_numpy(label)
+        self.cut = n // 2
+        self.ram = torch.empty((self.cut, TOKENS, DIM), dtype=torch.int8)
+        for a in range(0, self.cut, chunk):
+            b = min(a + chunk, self.cut)
+            self.ram[a:b] = self.read(a, b)
 
-    def __getitem__(self, i):
-        m = np.unpackbits(self.m[i], count=SIZE * SIZE).reshape(SIZE, SIZE)
-        return self.g[i], np.fromfile(self.path, np.float16, TOKENS * DIM, offset=2 * TOKENS * DIM * int(i)).reshape(TOKENS, DIM), m.astype(np.float32), self.y[i]
+    def to_gpu(self, chunk=100):
+        n = len(self.y)
+        self.gpu = torch.empty((n - self.cut, TOKENS, DIM), dtype=torch.int8, device="cuda")
+        for a in range(self.cut, n, chunk):
+            b = min(a + chunk, n)
+            self.gpu[a - self.cut:b - self.cut] = self.read(a, b).cuda()
+
+    def read(self, a, b):
+        x = torch.from_numpy(np.fromfile(self.path, np.float16, (b - a) * TOKENS * DIM, offset=2 * TOKENS * DIM * a)).float()
+        x = x.view(b - a, TOKENS, DIM)
+        return (x / x.abs().amax(-1, keepdim=True) * 127).round().to(torch.int8)
+
+    def batch(self, idx):
+        r = idx < self.cut
+        p = torch.empty((len(idx), TOKENS, DIM), device="cuda")
+        p[r.cuda()] = self.ram[idx[r]].cuda().float()
+        p[~r.cuda()] = self.gpu[(idx[~r] - self.cut).cuda()].float()
+        m = np.unpackbits(self.m[idx.numpy()], axis=1, count=SIZE * SIZE).reshape(-1, SIZE, SIZE)
+        return self.g[idx].cuda().float(), p, torch.from_numpy(m).cuda().float(), self.y[idx].cuda().long()
 
 
 @torch.no_grad()
@@ -80,12 +99,15 @@ def main():
     for k in ("repo", "raw", "cache", "list"):
         ap.add_argument("--" + k, required=True)
     ap.add_argument("--seeds", type=int, nargs="+", default=[0])
-    ap.add_argument("--epochs", type=int, default=5)
+    ap.add_argument("--epochs", type=int, default=15)
     ap.add_argument("--max-steps", type=int, default=0)
     ap.add_argument("--max-hours", type=float, default=2.0, help="training of all seeds together")
     ap.add_argument("--prefix", default="CLIPT")
     a = ap.parse_args()
-    items, cache, t0 = subset_items("datasets", a.list), Path(a.cache), time.time()
+    items, cache = subset_items("datasets", a.list), Path(a.cache)
+    label = np.array([i["label"] for i in items])
+    data = Cached(cache, label) if (cache / "global.npy").exists() else None       # slow disk: before the GPU is used
+    t0 = time.time()
     lib, net, new_learner = load_anomalyclip(a.repo)
     from loss import BinaryDiceLoss, FocalLoss
     from utils import get_transform
@@ -97,23 +119,25 @@ def main():
         net.visual.DAPM_replace(DPAM_layer=20)
         if not (cache / "global.npy").exists():
             encode(net, items, a.raw, *get_transform(types.SimpleNamespace(image_size=SIZE)), cache)
+        data = data or Cached(cache, label)
+        net.visual.transformer = None          # the image encoder is no longer needed
+        torch.cuda.empty_cache()
+        data.to_gpu()
     finally:
         log_gpu(f"{a.prefix}-encode", "train", time.time() - t0)
-    data = Cached(cache, np.array([i["label"] for i in items]))
     focal, dice = FocalLoss(), BinaryDiceLoss()
     outs = {s: RUNS / f"{a.prefix}-s{s}" for s in learners}
     for o in outs.values():
         o.mkdir(parents=True, exist_ok=False)
     log, t0 = open(outs[a.seeds[0]] / "train.log", "a", buffering=1), time.time()
     opts = {s: torch.optim.Adam(list(x.parameters()), lr=1e-3, betas=(0.5, 0.999)) for s, x in learners.items()}
-    # the seeds differ in their initial prompts and see the same batches, because reading the features is the bottleneck
-    dl = torch.utils.data.DataLoader(data, 8, shuffle=True, num_workers=12, pin_memory=True, prefetch_factor=4,
-                                     generator=torch.Generator().manual_seed(a.seeds[0]))
+    # the seeds differ in their initial prompts and see the same batches
+    gen, spe = torch.Generator().manual_seed(a.seeds[0]), -(-len(items) // 8)
     step, tot = 0, np.zeros((len(learners), 2))
     try:
         for e in range(a.epochs):
-            for g, p, gt, y in dl:
-                g, p, gt, y = g.cuda().float(), p.cuda().float(), gt.cuda(), y.cuda().long()
+            for idx in torch.randperm(len(items), generator=gen).split(8):
+                g, p, gt, y = data.batch(idx)
                 g, p = g / g.norm(dim=-1, keepdim=True), p / p.norm(dim=-1, keepdim=True)
                 for k, (s, learner) in enumerate(learners.items()):
                     t = text_features(net, learner.train())[0]
@@ -126,7 +150,7 @@ def main():
                     tot[k] += float(li), float(lm)
                 step += 1
                 if step % 100 == 0 or step == a.max_steps:
-                    print(f"step {step}/{a.epochs * len(dl)} {time.time() - t0:.0f}s image, map loss per seed {(tot / 100).round(4).tolist()}", file=log)
+                    print(f"step {step}/{a.epochs * spe} {time.time() - t0:.0f}s image, map loss per seed {(tot / 100).round(4).tolist()}", file=log)
                     tot[:] = 0
                 if a.max_steps and step >= a.max_steps:
                     return

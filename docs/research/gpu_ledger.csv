@@ -150,3 +150,9 @@ finished,run,kind,hours
 2026-12-30 10:26:24,CLIPT-s0,train,1.2019
 2026-12-30 10:29:07,CJ-encode,train,0.0114
 2026-12-30 10:31:37,CJ-timing-killed,train,0.0450
+2026-12-30 10:32:29,CLIPJ-encode,train,0.0123
+2026-12-30 10:38:07,CLIPJ-s0+1+2,train,0.0858
+2026-12-30 10:39:43,CT-encode,train,0.0107
+2026-12-30 10:39:43,CT-s0+1+2,train,0.0000
+2026-12-30 10:40:30,CT-encode,train,0.0103
+2026-12-30 10:40:59,CT-s0+1+2,train,0.0080

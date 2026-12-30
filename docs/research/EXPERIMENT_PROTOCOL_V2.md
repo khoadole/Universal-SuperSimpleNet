@@ -131,7 +131,6 @@ in the paper.
   AnomalyCLIP with product bootstrap, and the realised FPR of the thresholds from the 20 calibration products and, if
   the GPU budget allows, from the source products. The result is reported whichever method is better.
   *Change (2026-12-30, before any AnomalyCLIP checkpoint of this study was scored).* Reading the stored features from
-  the network disk takes about 1.2 s per batch, so 15 epochs do not fit the GPU budget; a first run was stopped after
-  1.8 epochs. AnomalyCLIP is trained for 5 epochs, 10,000 updates, against 4,054 in the official schedule (15 epochs on the
-  2,162 test images of VisA). The three seeds differ in their initial prompts and share the batches. T_var is scored
-  on up to 150 normal and 150 defective images per product, evenly spaced; our models are compared on the same images.
+  the network disk was too slow; two runs were stopped (1.8 epochs, and under 100 updates). The features are now held in
+  memory as int8 with one scale per token (cosine to the original above 0.999), which allows the planned 15 epochs. The
+  three seeds differ in their initial prompts and share the batches. T_var is scored in full, as planned.
