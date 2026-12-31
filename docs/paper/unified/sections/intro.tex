@@ -1,0 +1,38 @@
+\section{Introduction}
+\label{sec:intro}
+
+\begin{figure*}[t]
+\centering\includegraphics[width=\textwidth]{figures/motivation}\vspace{-6pt}
+\caption{Scores of normal images on development data (ViT-B, 72 source products in a and b). The same products look
+comparable to a head that was trained on them (a) and shifted to a head that was not (b). The shifts of unseen products
+correlate with those of AnomalyVFM, one seed (c).}\label{fig:motivation}
+\end{figure*}
+
+Industrial anomaly detectors are usually trained on normal images of the product they
+inspect~\cite{roth2022patchcore,liu2023simplenet,rolih2024supersimplenet} or of a fixed catalogue of
+products~\cite{you2022uniad,guo2025dinomaly}. On a real line new products arrive often, and collecting images and retraining
+for each one delays production. Zero-shot detectors avoid this with large vision or vision-language models adapted on a
+small auxiliary dataset~\cite{zhou2024anomalyclip,cao2024adaclip} or on synthetic defects~\cite{fucka2026anomalyvfm}. Yet a
+mature inspection station is rarely short of data: over the years it has archived real defects of many past products. This
+suggests a practical alternative: \emph{train one light detector once on the archive and use it on every new product}.
+
+A useful detector must also decide. Most studies of unseen products report AUROC, which ignores that scores of different
+products may lie on different scales, or an F1 score at a threshold tuned on test labels, which a recent review calls an
+oracle diagnostic~\cite{zhang2026protocols}. We ask three questions:
+\begin{itemize}\setlength\itemsep{0pt}\setlength\parskip{0pt}
+\item[Q1] When does supervision by many products beat zero-shot detectors on unseen products, and when does it not?
+\item[Q2] What drives the transfer: backbone, number of products, number of images, or losses and score readout?
+\item[Q3] Which threshold, chosen on source products only, still holds on a new one?
+\end{itemize}
+
+We build U-SSN (Universal SuperSimpleNet), a SuperSimpleNet~\cite{rolih2024supersimplenet} head on frozen
+DINOv3~\cite{simeoni2025dinov3} features, trained once on 92 products of Real-IAD Variety~\cite{zhu2026realiadvariety}, and
+separate unseen products of the \emph{known} imaging set-up from \emph{new} set-ups. Our contributions are:
+\begin{itemize}\setlength\itemsep{0pt}\setlength\parskip{0pt}
+\item U-SSN, one detector for many products that needs no reference image. Moving SuperSimpleNet from WideResNet-50 to
+DINOv3 is the largest single gain we observe.
+\item A controlled study of transfer. U-SSN beats AnomalyCLIP trained on the same images on the known set-up, and loses
+to AnomalyVFM on new ones. Products make scores comparable, images improve ranking.
+\item Evidence that a threshold validated on seen products fails on unseen ones, mostly by one score offset per product, and
+\emph{product-blind heads}, which find a threshold that holds from one training run.
+\end{itemize}

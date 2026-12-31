@@ -1,0 +1,42 @@
+\begin{tikzpicture}[font=\scriptsize, >=stealth, line width=0.5pt,
+  box/.style={draw, rounded corners=1.5pt, align=center, inner sep=2.5pt, minimum height=5.2mm},
+  head/.style={box, minimum width=11mm, minimum height=4mm, inner sep=1.2pt},
+  fold/.style={minimum width=5.2mm, minimum height=3mm, draw, inner sep=0pt}]
+\definecolor{cb}{HTML}{0072B2}\definecolor{co}{HTML}{D55E00}
+% --- training ---
+\node[anchor=west, font=\scriptsize\bfseries] at (-0.75,2.22) {Training on source products (one pass)};
+\foreach \k/\y in {1/1.5,2/0.95,3/0.4,4/-0.15}
+  \node[fold, fill=cb!\the\numexpr12*\k+6\relax] (f\k) at (0,\y) {\k};
+\node[rotate=90] at (-0.52,0.68) {product folds};
+\node[box, fill=black!8, minimum height=17mm] (vit) at (1.45,0.68) {frozen\\DINOv3\\blocks 6, 10\\RMS norm};
+\foreach \k in {1,...,4} \draw[->] (f\k.east) -- (f\k.east -| vit.west);
+\foreach \k/\y in {1/1.5,2/0.95,3/0.4,4/-0.15}{
+  \node[head] (h\k) at (3.45,\y) {head $h_\k$};
+  \draw[->] (vit.east |- h\k) -- node[above, inner sep=0.6pt, font=\tiny] {not \k} (h\k.west);}
+\node[box, fill=co!18] (blind) at (5.75,0.68) {blind scores $\tilde s(x)$:\\fold $k$ scored by $h_k$};
+\foreach \k in {1,...,4} \draw[->] (h\k.east) -- (blind.west);
+\node[box] (cal) at (8.85,0.68) {source-only calibration\\threshold $t_n$, prior $\mu,\tau^2,\sigma^2$};
+\draw[->] (blind) -- (cal);
+% --- inside one head (after the pipeline figure of the first draft) ---
+\begin{scope}[yshift=-17.5mm]
+\node[anchor=west, font=\scriptsize\bfseries] at (-0.75,0.62) {One head};
+\node[head] (ad) at (1.35,0.1) {adaptor $1{\times}1$, 384};
+\node[head] (sg) at (4.6,0.42) {segmentation $1{\times}1$, 1024};
+\node[head] (sc) at (4.6,-0.32) {score $5{\times}5$, 128};
+\node[head] (mm) at (7.35,0.42) {map $M$};
+\node[head] (ss) at (7.9,-0.32) {max, mean, linear: $s$};
+\draw[->] (ad.east) -- node[above, inner sep=1pt, font=\tiny] {$Z$} (sg.west); \draw[->] (ad.east) -- (sc.west);
+\draw[->] (sg) -- (mm); \draw[->] (sc) -- (ss);
+\draw[->, densely dotted] (mm.south) -- node[above left, inner sep=0.6pt, font=\tiny] {sg} (sc.north east);
+\end{scope}
+% --- test ---
+\node[anchor=west, font=\scriptsize\bfseries] at (11.0,2.22) {New product at test time};
+\node[box] (x) at (11.75,1.4) {image $x$};
+\node[box] (sx) at (14.05,1.4) {$s(x)=\frac1K\sum_k h_k(x)$};
+\node[box] (n) at (11.75,-0.05) {$n\ge0$ normal\\images};
+\node[box] (b) at (14.05,-0.05) {offset $\hat b$ and scale,\\shrunk to the prior};
+\node[box, fill=co!18] (d) at (16.75,0.68) {defective if\\corrected\\score $>t_n$};
+\draw[->] (x) -- (sx); \draw[->] (n) -- (b);
+\draw[->] (sx.east) -- (d.west); \draw[->] (b.east) -- (d.west);
+\draw[->, densely dashed] (cal.south) -- ++(0,-0.85) -| (b.south);
+\end{tikzpicture}

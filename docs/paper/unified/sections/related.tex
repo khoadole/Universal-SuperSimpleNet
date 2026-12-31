@@ -1,0 +1,21 @@
+\section{Related work}
+\label{sec:related}
+
+\textbf{Products seen in training.} PatchCore~\cite{roth2022patchcore} and SimpleNet~\cite{liu2023simplenet} train one model
+per product on normal images; SuperSimpleNet~\cite{rolih2024supersimplenet,rolih2025nolabel} adds synthetic noise and, if
+available, defect masks. UniAD~\cite{you2022uniad} and Dinomaly~\cite{guo2025dinomaly} train one model on the normal images of
+all products they are tested on. We assume no image of the test product, so their results are not comparable with ours.
+
+\textbf{Unseen products.} WinCLIP~\cite{jeong2023winclip} needs no training. AnomalyCLIP~\cite{zhou2024anomalyclip},
+AdaCLIP~\cite{cao2024adaclip}, AA-CLIP~\cite{ma2025aaclip} and AdaptCLIP~\cite{gao2026adaptclip} adapt CLIP with real masks of one
+benchmark; AnomalyVFM~\cite{fucka2026anomalyvfm} adapts vision-only models with synthetic defects.
+ResAD~\cite{yao2024resad} compares with normal references of the target. We study the complementary case of a light head
+trained with real masks of many products.
+
+\textbf{One threshold for many products.} CADA~\cite{guo2024cada} and HierCore~\cite{heo2026hiercore} show that scores drift
+between categories and align them for categories seen in training. CMRC~\cite{fang2027cmrc} applies a source-chosen
+threshold to unseen datasets and reports large losses; its validation images come from categories used in training.
+CRESS~\cite{thai2026cress} splits source categories to certify a threshold for a few-shot detector. We rotate the split and
+keep every product for training. Predicting each group with a model that never saw it is known from
+stacking~\cite{wolpert1992stacked}, cross-study validation~\cite{ren2025multistudycv} and cross-conformal
+prediction~\cite{vovk2015crossconformal}; we bring it to supervised inspection, where a frozen backbone makes it cheap.

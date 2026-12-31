@@ -1,0 +1,61 @@
+\section{Method}
+\label{sec:method}
+
+\begin{figure*}[t]
+\centering\input{figures/overview}
+\caption{U-SSN with product-blind heads. Only the heads are trained. Head $h_k$ never sees the products of fold $k$, so its
+scores on them are blind and calibrate the detector for products that no head has seen. sg: stop-gradient.}\label{fig:overview}
+\end{figure*}
+
+\textbf{Features.} A frozen DINOv3 ViT-S/16 or ViT-B/16~\cite{simeoni2025dinov3} maps a $512{\times}512$ image to $32{\times}32$
+tokens. We take the raw outputs of blocks 6 and 10 (counted from 0) and drop the last block. As in SuperSimpleNet they are
+resized to $64{\times}64$, concatenated and averaged over $3{\times}3$ neighbours. The feature map $F$ is then scaled per image,
+$\hat F=\alpha F/\mathrm{RMS}(F)$, with one constant $\alpha$ for all products. This removes the overall gain of an image but keeps
+the relative norms of its patches.
+
+\textbf{Head.} A $1{\times}1$ convolution $A$ reduces $\hat F$ to $Z\in\mathbb{R}^{384\times64\times64}$, which feeds both branches. The
+segmentation branch, two $1{\times}1$ convolutions with 1024 hidden channels, gives the anomaly logits $M$. The score branch applies
+a $5{\times}5$ convolution to $[Z;\mathrm{sg}(M)]$ and a linear layer to the maximum and mean of its 128 output channels and of $M$;
+its output is the image score $s$ in logits. One head has 1.9\,M parameters on ViT-S and 2.2\,M on ViT-B features.
+
+\textbf{Training.} Batches of 16 mix normal and defective images of all source products. We use real masks and, unlike
+SuperSimpleNet, no synthetic noise. Masks are reduced to $64{\times}64$ by max pooling, since interpolation would erase thin
+scratches. The loss is SuperSimpleNet's: focal~\cite{lin2017focal} and truncated $\ell_1$ terms on $M$, a focal term on
+$\sigma(s)$. Two optional \emph{calibration losses} aim at one score scale for all products. With $\ell$ the
+focal loss of an image score and $\mathcal N$, $\mathcal A$ the normal and defective images of a batch, the score term becomes
+\begin{equation}
+\mathcal L_{\mathrm{img}}=\tfrac{1}{2|\mathcal A|}\sum_{i\in\mathcal A}\ell(s_i,1)+\tfrac{1}{2|\mathcal N|}\sum_{i\in\mathcal N}\ell(s_i,0)
++\mathrm{Var}_{i\in\mathcal N}\,\sigma(s_i).
+\label{eq:cal}
+\end{equation}
+Balancing matters because about 80\,\% of the source images are defective. The variance is taken over normal images of different
+products, so it penalises a different normal level per product, in the spirit of V-REx~\cite{krueger2021vrex}.
+
+\textbf{Alternative readout.} The linear layer reads absolute activations, which may shift with the product. We also test a
+\emph{contrast} readout that only sees differences within the image: maximum minus mean of the 128 channels, and the mean of the
+top 1\,\% and the maximum of $M$, each minus its median.
+
+\textbf{Product-blind heads.} We split the source products $\mathcal{C}$ at random into $K$ folds and train $K$ heads at once with both
+calibration losses. The backbone runs once per batch and $h_k$ skips the images of fold $k$, so each product still trains
+$K-1$ heads. For an image of product $c$ in fold $k(c)$, the \emph{blind score} $\tilde s(x)=h_{k(c)}(x)$ comes from a head that has
+never seen $c$. A new product is unseen for all heads; we use $s(x)=\frac1K\sum_k h_k(x)$ and the mean map.
+
+\textbf{Threshold without target images.} With equal weight for every source product, $t_0$ is the $(1-\alpha)$ quantile of the
+blind scores of source normal images,
+\begin{equation}
+t_0=\min\Bigl\{t:\ \tfrac{1}{|\mathcal C|}\sum_{c}\widehat{\Pr}_{x\sim c}\bigl(\tilde s(x)>t\bigr)\le\alpha\Bigr\}.
+\label{eq:t0}
+\end{equation}
+
+\textbf{Threshold with $n$ normal images.} We model a normal score of product $c$ as $s=\mu+b_c+\varepsilon$ with an offset $b_c$ of
+variance $\tau^2$ and noise of variance $\sigma_c^2$, inverse-gamma distributed over products with mean $\sigma^2$, all estimated
+from blind scores by moments. From $n$ normal images with mean score $\bar s$ we take
+\begin{equation}
+\hat b=\frac{\tau^2}{\tau^2+\sigma^2/n}\,(\bar s-\mu),\qquad
+\hat\sigma_c^2=\mathbb{E}[\sigma_c^2\mid s_1,\dots,s_n],
+\label{eq:eb}
+\end{equation}
+with $\hat\sigma_c=\sigma$ for $n\le1$, and flag $x$ if $\sigma(s(x)-\mu-\hat b)/\hat\sigma_c+\mu>t_n$. The threshold $t_n$ is the
+quantile~\eqref{eq:t0} after replaying this procedure on the source products. It is shared by all products, but the
+inspector must know which product is on the line. We claim no guarantee: products are not an i.i.d.\ sample, and a
+distribution-free certificate at 5\,\% needs at least 59 independent categories~\cite{thai2026cress}.

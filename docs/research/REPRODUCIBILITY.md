@@ -24,7 +24,7 @@ rules on simulated products, and the disjointness of all image lists. Final-test
 loaded before the tag `protocol-v2-frozen-method` exists.
 
 **Tables and figures.** `analysis/make_paper_assets.py compute` reads score files and writes `results/final/*.json`;
-`render` turns them into LaTeX and needs no data. `analysis/figures.py`, `tools/qualitative.py` (dataset images, not
+`render` turns them into LaTeX and needs no data. `analysis/factors.py` computes the factor study. `analysis/figures.py`, `tools/qualitative.py` (dataset images, not
 tracked), `analysis/failures.py` and `tools/benchmark.py` make the rest. The few numbers typed by hand in the text are
 listed in `PAPER_CLAIMS.md`.
 
