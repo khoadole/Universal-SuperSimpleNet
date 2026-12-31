@@ -1,9 +1,10 @@
-# Universal-SuperSimpleNet
+# UniSSN: One Model, One Threshold for Unseen Industrial Products
 
-One supervised anomaly detector and one threshold for industrial products it has never seen.
-SuperSimpleNet's head is rebuilt on a frozen DINOv3 backbone and trained once on many products with defect
-masks (**U-SSN**). For the threshold, K product-blind heads each ignore one fold of the products; their scores on the ignored products set the
-threshold and correct a new product's score offset from zero or a few normal images.
+**UniSSN** (Universal SuperSimpleNet) is one light anomaly detector for industrial products it has never seen. The head of
+SuperSimpleNet runs on frozen DINOv3 features and is trained once, with defect masks of many products.
+
+**Product-blind calibration** is an extension that gives this model one threshold: K heads share the backbone, each ignores one fold
+of the products, and their scores on the ignored products set the threshold. A few normal images of a new product adjust it.
 
 Built on [SuperSimpleNet](https://github.com/blaz-r/SuperSimpleNet) (MIT, see `LICENSE`). Research code, unpublished.
 
@@ -17,10 +18,10 @@ threshold that gives 5 % false positives over all products.
 | AnomalyCLIP, released weights | 69.1 | 15.5 | 36.8 |
 | AnomalyVFM, released weights | 80.6 | 36.5 | 43.7 |
 | SuperSimpleNet, WideResNet-50, same training | 78.6 | 30.2 | 36.0 |
-| **U-SSN-B**: the same head on DINOv3 ViT-B | **85.0** | **44.0** | **50.5** |
-| U-SSN-B + calibration losses + product-blind heads | 85.2 | 47.1 | 52.7 |
+| **UniSSN-B**: the same head on DINOv3 ViT-B | **85.0** | **44.0** | **50.5** |
+| UniSSN-B + product-blind calibration | 85.2 | 47.1 | 52.7 |
 
-With the same 16,000 training images for all: AnomalyCLIP (retrained) SR@5 19.9, U-SSN-B 45.3, with calibration losses and blind heads 45.9.
+With the same 16,000 training images for all: AnomalyCLIP (retrained) SR@5 19.9, UniSSN-B 45.3, with product-blind calibration 45.9.
 With the same heads but cross-validation over images instead of products, the source threshold gives 39.3 % false positives
 instead of 1.4 %; ranking is the same, so product-blind heads serve the threshold, not the ranking.
 

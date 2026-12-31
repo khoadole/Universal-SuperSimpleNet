@@ -1,4 +1,7 @@
-\section{Experimental protocol}
+\section{Experiments}
+\label{sec:exp}
+
+\subsection{Protocol}
 \label{sec:protocol}
 
 \textbf{Data (Table~\ref{tab:roles}).} Real-IAD Variety~\cite{zhu2026realiadvariety} shows 160 products on one imaging set-up, five views per specimen. We
@@ -21,6 +24,10 @@ test & Real-IAD / VisA / BTAD & 15 / 12 / 3 & new\\
 test, used in development & MVTec AD & 15 & new\\\bottomrule
 \end{tabular}
 \end{table}
+
+\textbf{Configurations.} \emph{UniSSN} is the base model, one head with SuperSimpleNet's loss (1.9\,M trained parameters on ViT-S, 2.2\,M on
+ViT-B). \emph{+ calibration losses} adds \eqref{eq:cal}. \emph{+ product-blind heads} also trains $K=4$ heads (7.7 and 8.9\,M) and is the full
+product-blind calibration.
 
 \textbf{Supervision.} The compared methods differ in the labels they use, so tables state them. AnomalyCLIP was released with
 training on masks of one benchmark, AnomalyVFM with synthetic defects only. Both are references rather than matched baselines. We
@@ -52,22 +59,21 @@ block and the WideResNet-50 row are post hoc.}\label{tab:rank}\vspace{2pt}
 \end{tabular}
 \end{table*}
 
-\section{Results}
-\label{sec:exp}
+\subsection{UniSSN on unseen products}
 
-\textbf{Q1: known set-up (Table~\ref{tab:rank}).} With the same images and head, DINOv3 ViT-B features raise SR@5 by
+\textbf{Q1, known set-up (Table~\ref{tab:rank}).} With the same images and head, DINOv3 ViT-B features raise SR@5 by
 \N{posthoc.abs-B_vs_W.sr.0} points over WideResNet-50 [\N{posthoc.abs-B_vs_W.sr.1}, \N{posthoc.abs-B_vs_W.sr.2}] and AUROC by
 \N{posthoc.abs-B_vs_W.auroc.0} [\N{posthoc.abs-B_vs_W.auroc.1}, \N{posthoc.abs-B_vs_W.auroc.2}]. Trained on the same 16{,}000
 images with its official schedule, AnomalyCLIP stays \N{posthoc.match-abs_vs_clip.auroc.0} points of AUROC
 [\N{posthoc.match-abs_vs_clip.auroc.1}, \N{posthoc.match-abs_vs_clip.auroc.2}] and \N{posthoc.match-abs_vs_clip.sr.0} of SR@5
-[\N{posthoc.match-abs_vs_clip.sr.1}, \N{posthoc.match-abs_vs_clip.sr.2}] behind U-SSN-B. U-SSN-B also ranks better than AnomalyVFM, which never saw real defects, on 37 of
+[\N{posthoc.match-abs_vs_clip.sr.1}, \N{posthoc.match-abs_vs_clip.sr.2}] behind UniSSN-B. UniSSN-B also ranks better than AnomalyVFM, which never saw real defects, on 37 of
 \nTvar{} products (\N{factors_paired.tvar-ssn-B.diff.0} points [\N{factors_paired.tvar-ssn-B.diff.1},
 \N{factors_paired.tvar-ssn-B.diff.2}]).
 
-\textbf{Q1: new set-ups (Table~\ref{tab:transfer}).} The order reverses. AnomalyVFM has the higher AUROC on all four sets, by
+\textbf{Q1, new set-ups (Table~\ref{tab:transfer}).} The order reverses. AnomalyVFM has the higher AUROC on all four sets, by
 \N{factors_paired.rtest-vfm-gain} points on Real-IAD and \N{factors_paired.visa-vfm-gain} on VisA. Supervision from one camera set-up pays off
 where that set-up is kept and does not replace a broad foundation model elsewhere. The training set-up matters too: in an
-earlier single run on 25 Real-IAD products, U-SSN-S reached 93.2\,\% AUROC on MVTec AD, against \N{mvtec.abs-S.auroc}\,\% when trained on
+earlier single run on 25 Real-IAD products, UniSSN-S reached 93.2\,\% AUROC on MVTec AD, against \N{mvtec.abs-S.auroc}\,\% when trained on
 Variety.
 
 \begin{table}[t]
@@ -81,7 +87,7 @@ $^\ddagger$\nTvar{} test products, post hoc.}\label{tab:factors}\vspace{2pt}
 \end{tabular}
 \end{table}
 
-\textbf{Q2: what drives transfer (Table~\ref{tab:factors}).} \emph{Backbone:} self-supervised transformers are far ahead of
+\textbf{Q2, what drives transfer (Table~\ref{tab:factors}).} \emph{Backbone:} self-supervised transformers are far ahead of
 WideResNet-50. DINOv2 ViT-S beats DINOv3 at equal size, so the gain is not specific to DINOv3. \emph{Products and images} act differently.
 At a fixed number of images, going from 15 to 120 products halves the spread of normal scores
 (\N{factors_products.n120_vs_n15.sd_normal.0} points [\N{factors_products.n120_vs_n15.sd_normal.1},
@@ -98,7 +104,7 @@ stronger augmentation, and regressing the offset from the image descriptor gave 
 
 \begin{table}[t]
 \centering\caption{Thresholds frozen on source data for a 5\,\% target, no target image; \nTvar{} unseen products (\%). Upper part:
-U-SSN-B with four heads. P90, Max: over products. $^\dagger$Post hoc, separately trained.}\label{tab:thr}\vspace{2pt}
+UniSSN-B, calibration losses and four heads. P90, Max: over products. $^\dagger$Post hoc, separately trained.}\label{tab:thr}\vspace{2pt}
 \setlength\tabcolsep{3pt}\footnotesize
 \begin{tabular}{@{}lcccc@{}}\toprule
 Threshold from & FPR & Recall & P90 & Max\\\midrule
@@ -106,20 +112,29 @@ Threshold from & FPR & Recall & P90 & Max\\\midrule
 \end{tabular}
 \end{table}
 
-\textbf{Q3: the problem (Fig.~\ref{fig:motivation}).} In development runs, on new images of 72 products seen in training, one shared
+\subsection{Product-blind calibration}
+
+\begin{figure*}[t]
+\centering\includegraphics[width=\textwidth]{figures/motivation}\vspace{-6pt}
+\caption{Why a threshold from seen products fails: scores of normal images on development data (ViT-B, 72 source products in a
+and b). The same products look comparable to a head that was trained on them (a) and shifted to a head that was not (b). The
+shifts of unseen products correlate with those of AnomalyVFM, one seed (c).}\label{fig:motivation}
+\end{figure*}
+
+\textbf{Q3, the problem (Fig.~\ref{fig:motivation}).} In development runs, on new images of 72 products seen in training, one shared
 threshold finds \N{dev.motivation.seen_sr}\,\% of the defects at 5\,\% FPR and one per product \N{dev.motivation.seen_oracle}\,\%.
 For heads that never saw them the figures are \N{dev.motivation.blind_sr} and \N{dev.motivation.blind_oracle}\,\%. Most of the loss is
 one additive offset per product. It is partly a property of the product, since it correlates with the offsets of AnomalyVFM (Pearson
 $r\approx0.8$ on 40 unseen products, $0.5$ on the 72 others).
 
-\textbf{Q3: without target images (Table~\ref{tab:thr}).} A threshold from seen products realises \N{tvar.ussn-B.seen.fpr}\,\% FPR
-on new ones, and \N{posthoc.ussn-BH-held.seen.fpr}\,\% if set on images left out of training. Product-blind heads give
+\textbf{Q3, one threshold without target images (Table~\ref{tab:thr}).} A threshold from seen products realises \N{tvar.ussn-B.seen.fpr}\,\% FPR
+on new ones, and \N{posthoc.ussn-BH-held.seen.fpr}\,\% if set on images left out of training. Product-blind calibration gives
 \N{tvar.ussn-B.blind.fpr}\,\% (registered test, difference in $|\mathrm{FPR}-5\,\%|$: \N{tvar.tests.C2.0} points
 [\N{tvar.tests.C2.1}, \N{tvar.tests.C2.2}]). A control isolates the cause: the same four heads and losses, each head skipping a
 random quarter of the \emph{specimens} of every product, as in ordinary cross-validation. Its ranking is the same (SR@5
 \N{posthoc.control-B.sr} against \N{tvar.ussn-B.sr}\,\%), but its threshold realises \N{posthoc.control-B.blind.fpr}\,\%. Holding out
-products rather than images decides whether the threshold carries over. Blind heads thus serve the threshold, not the ranking: the
-registered gain over U-SSN-B, \N{tvar.tests.C1.0} points of SR@5 [\N{tvar.tests.C1.1}, \N{tvar.tests.C1.2}], comes from the losses and from
+products rather than images decides whether the threshold carries over. Product-blind calibration thus serves the threshold, not the ranking: the
+registered gain over the base UniSSN-B, \N{tvar.tests.C1.0} points of SR@5 [\N{tvar.tests.C1.1}, \N{tvar.tests.C1.2}], comes from the losses and from
 averaging heads.
 
 Setting 20 products aside is a fair alternative. It was the comparator of the registered test until we replaced it, before scoring, by
@@ -136,12 +151,12 @@ seed, $t_0=0.92$). The defect in the second column is localised, yet scores belo
 
 \begin{figure}[t]
 \centering\includegraphics[width=\linewidth]{figures/shots}\vspace{-6pt}
-\caption{Adapting to an unseen product with $n$ normal images at a 5\,\% target, four product-blind heads (ours) and AnomalyVFM.
+\caption{Adapting to an unseen product with $n$ normal images at a 5\,\% target, UniSSN-B with product-blind calibration and AnomalyVFM.
 Solid: our rule with source scores; dotted: a Student-$t$ prediction limit from the target images alone.}\label{fig:shots}
 \end{figure}
 
 \begin{table}[t]
-\centering\caption{Thresholds with $n$ normal images of the new product, U-SSN-B with four heads (\%). $^\dagger$As in
+\centering\caption{Thresholds with $n$ normal images of the new product, UniSSN-B with four heads (\%). $^\dagger$As in
 Table~\ref{tab:thr}.}\label{tab:few}\vspace{2pt}
 \setlength\tabcolsep{3pt}\footnotesize
 \begin{tabular}{@{}lcccccc@{}}\toprule
@@ -151,7 +166,7 @@ Source & FPR & Recall & Max & FPR & Recall & Max\\\midrule
 \end{tabular}
 \end{table}
 
-\textbf{Q3: with a few normal images (Table~\ref{tab:few}, Fig.~\ref{fig:shots}).} One image raises recall from \N{tvar.ussn-B.n0.recall} to
+\textbf{Q3, a few normal images (Table~\ref{tab:few}, Fig.~\ref{fig:shots}).} One image raises recall from \N{tvar.ussn-B.n0.recall} to
 \N{tvar.ussn-B.n1.recall}\,\%, five to \N{tvar.ussn-B.n5.recall}\,\%, below the target FPR. What helps is subtracting the offset and
 replaying the procedure on source products. Shrinkage adds little, and 20 held-out products are at least as good a source. From
 $n=5$ a Student-$t$ limit from the target images alone is competitive on the known set-up, and better on new ones
@@ -159,11 +174,13 @@ $n=5$ a Student-$t$ limit from the target images alone is competitive on the kno
 AnomalyVFM five images lower the FPR of the worst product from \N{tvar.vfm.n0.worst} to \N{tvar.vfm.n5.worst}\,\%.
 
 
+\subsection{Failures and cost}
+
 \textbf{Failures (Fig.~\ref{fig:qual}).} Small defects are missed most: at the shared 5\,\% threshold recall is
 \N{factors_size.ussn-B_xs}\,\% for defects below 0.2\,\% of the image, \N{factors_size.ussn-B_s}\,\% up to 0.5\,\%,
 \N{factors_size.ussn-B_m}\,\% up to 2\,\% and \N{factors_size.ussn-B_l}\,\% above (AnomalyVFM: \N{factors_size.vfm_xs},
 \N{factors_size.vfm_s}, \N{factors_size.vfm_m} and \N{factors_size.vfm_l}\,\%). Offsets cause others: on \emph{ceramic wave filter} AUROC is 94\,\%, but the
 source threshold finds 1\,\% of the defects; five normal images raise this to 75\,\%, at 7\,\% FPR.
 
-\textbf{Cost.} With one head U-SSN-S needs \N{cost.dinov3_s-K1.ms}\,ms per image and U-SSN-B \N{cost.dinov3_b-K1.ms}\,ms, with four
-heads \N{cost.dinov3_s-K4.ms} and \N{cost.dinov3_b-K4.ms}\,ms (batch 1, mixed precision, RTX 5060 Ti).
+\textbf{Cost.} The base UniSSN-S needs \N{cost.dinov3_s-K1.ms}\,ms per image and UniSSN-B \N{cost.dinov3_b-K1.ms}\,ms; with four
+product-blind heads they need \N{cost.dinov3_s-K4.ms} and \N{cost.dinov3_b-K4.ms}\,ms (batch 1, mixed precision, RTX 5060 Ti).

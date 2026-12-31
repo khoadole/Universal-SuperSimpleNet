@@ -68,7 +68,7 @@ def shots(path, out):
     r = json.loads(Path(path).read_text())
     ns = [0, 1, 2, 5, 10, 20]
     fig, ax = plt.subplots(1, 2, figsize=(3.39, 1.45), gridspec_kw={"wspace": 0.42})
-    for n, c, l in (("ussn-B", BLUE, "U-SSN-B"), ("vfm", ORANGE, "AnomalyVFM")):
+    for n, c, l in (("ussn-B", BLUE, "UniSSN-B"), ("vfm", ORANGE, "AnomalyVFM")):
         for a, k in zip(ax, ("worst", "recall")):
             a.plot(range(6), [100 * r[n][f"n{i}"][k] for i in ns], color=c, lw=1, marker="o", ms=2.5, label=l)
             a.plot([3, 4, 5], [100 * r[n][f"target{i}"][k] for i in ns[3:]], color=c, lw=0.8, ls=":", marker="x", ms=3)

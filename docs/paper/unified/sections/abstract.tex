@@ -1,15 +1,16 @@
 \begin{abstract}
-Factories collect labelled defects of many past products, while each new product arrives without any. We ask when one
-detector trained on such an archive transfers to new products, and at which decision threshold. Our model, U-SSN,
-rebuilds SuperSimpleNet on frozen DINOv3 features and is trained once on 92 products. On \nTvar{} unseen products from the
-same imaging set-up it finds \N{tvar.abs-B.sr}\,\% of the defective images at a common 5\,\% false positive rate, against
+Factories collect labelled defects of many past products, while each new product arrives with none. We present UniSSN
+(Universal SuperSimpleNet), one light detector that is trained once on such an archive and applied to new products without
+reference images. It adapts the SuperSimpleNet head to frozen DINOv3 features and to training on many products. To give this one
+model one threshold, we propose \emph{product-blind calibration}: several heads share the backbone, each ignores one fold of the
+training products, and their scores on the ignored products set the threshold. On \nTvar{} unseen products of the same imaging
+set-up, UniSSN finds \N{tvar.abs-B.sr}\,\% of the defective images at a common 5\,\% false positive rate, against
 \N{posthoc.abs-W-tvar.sr}\,\% with the original WideResNet-50 features, and leads AnomalyCLIP trained on the same images by
-\N{posthoc.match-abs_vs_clip.sr.0} points. On new imaging set-ups the zero-shot AnomalyVFM ranks better. More source products
-make scores comparable across products; more images improve ranking but not this. A threshold set by ordinary
-cross-validation on the source products fails: at a 5\,\% target it gives \N{posthoc.control-B.blind.fpr}\,\% false positives
-on unseen products. With the same heads, but folds of products instead of images, it gives \N{tvar.ussn-B.blind.fpr}\,\%, at
-\N{tvar.ussn-B.n0.recall}\,\% recall, and five normal images of the new product raise recall to \N{tvar.ussn-B.n5.recall}\,\%.
+\N{posthoc.match-abs_vs_clip.sr.0} points. A threshold from ordinary cross-validation gives \N{posthoc.control-B.blind.fpr}\,\% false
+positives at a 5\,\% target; product-blind calibration gives \N{tvar.ussn-B.blind.fpr}\,\%, at \N{tvar.ussn-B.n0.recall}\,\% recall, and
+\N{tvar.ussn-B.n5.recall}\,\% recall with five normal images of the new product. It improves the threshold, not the ranking. On new
+imaging set-ups the zero-shot AnomalyVFM ranks better.
 \end{abstract}
 \begin{keywords}
-Anomaly detection, industrial inspection, unseen products, domain generalization, threshold calibration
+Anomaly detection, industrial inspection, unseen products, threshold calibration, domain generalization
 \end{keywords}

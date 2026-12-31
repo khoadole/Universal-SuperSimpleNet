@@ -1,11 +1,19 @@
-\section{Method}
+\section{UniSSN}
 \label{sec:method}
 
 \begin{figure*}[t]
 \centering\input{figures/overview}
-\caption{U-SSN with product-blind heads. Only the heads are trained. Head $h_k$ never sees the products of fold $k$, so its
-scores on them are blind and calibrate the detector for products that no head has seen. sg: stop-gradient.}\label{fig:overview}
+\caption{(a) UniSSN, the base model: a frozen backbone and one light head for all products. (b) Product-blind calibration, an extension:
+$K$ copies of the head share the backbone, and head $h_k$ never trains on the products of fold $k$. Its scores on them are blind and
+set one threshold for products that no head has seen. sg: stop-gradient.}\label{fig:overview}
 \end{figure*}
+
+\subsection{Base model}
+\label{sec:base}
+
+UniSSN keeps the head of SuperSimpleNet~\cite{rolih2024supersimplenet} and changes what surrounds it (Fig.~\ref{fig:overview}a): the
+backbone, the scaling of its features, a narrower adaptor shared by both branches, and training on real defects of many
+products instead of synthetic noise on one.
 
 \textbf{Features.} A frozen DINOv3 ViT-S/16 or ViT-B/16~\cite{simeoni2025dinov3} maps a $512{\times}512$ image to $32{\times}32$
 tokens. We take the raw outputs of blocks 6 and 10 (counted from 0) and drop the last block. As in SuperSimpleNet they are
@@ -21,7 +29,20 @@ its output is the image score $s$ in logits. One head has 1.9\,M parameters on V
 \textbf{Training.} Batches of 16 mix normal and defective images of all source products. We use real masks and, unlike
 SuperSimpleNet, no synthetic noise. Masks are reduced to $64{\times}64$ by max pooling, since interpolation would erase thin
 scratches. The loss is SuperSimpleNet's: focal~\cite{lin2017focal} and truncated $\ell_1$ terms on $M$, a focal term on
-$\sigma(s)$. Two optional \emph{calibration losses} aim at one score scale for all products. With $\ell$ the
+$\sigma(s)$. There is no product label and no product-specific part. This single-head model is what we call UniSSN-S or
+UniSSN-B, after its ViT.
+
+\textbf{Alternative readout.} The linear layer reads absolute activations, which may shift with the product. As an ablation we test a
+\emph{contrast} readout that only sees differences within the image: maximum minus mean of the 128 channels, and the mean of the
+top 1\,\% and the maximum of $M$, each minus its median.
+
+\subsection{Product-blind calibration}
+\label{sec:pbc}
+
+The base model is trained and used without any of the following. The extension (Fig.~\ref{fig:overview}b) changes how the head is trained and
+how its score becomes a decision, not the architecture of the head.
+
+\textbf{Calibration losses.} Two changes to the score term aim at one score scale for all products. With $\ell$ the
 focal loss of an image score and $\mathcal N$, $\mathcal A$ the normal and defective images of a batch, the score term becomes
 \begin{equation}
 \mathcal L_{\mathrm{img}}=\tfrac{1}{2|\mathcal A|}\sum_{i\in\mathcal A}\ell(s_i,1)+\tfrac{1}{2|\mathcal N|}\sum_{i\in\mathcal N}\ell(s_i,0)
@@ -30,10 +51,6 @@ focal loss of an image score and $\mathcal N$, $\mathcal A$ the normal and defec
 \end{equation}
 Balancing matters because about 80\,\% of the source images are defective. The variance is taken over normal images of different
 products, so it penalises a different normal level per product, in the spirit of V-REx~\cite{krueger2021vrex}.
-
-\textbf{Alternative readout.} The linear layer reads absolute activations, which may shift with the product. We also test a
-\emph{contrast} readout that only sees differences within the image: maximum minus mean of the 128 channels, and the mean of the
-top 1\,\% and the maximum of $M$, each minus its median.
 
 \textbf{Product-blind heads.} We split the source products $\mathcal{C}$ at random into $K$ folds and train $K$ heads at once with both
 calibration losses. The backbone runs once per batch and $h_k$ skips the images of fold $k$, so each product still trains

@@ -9,29 +9,39 @@ This directory is the only manuscript to edit from now on. Backups, unchanged:
 
 Target: ICIP 2027 (deadline 31 March 2027, 5 pages + 1 of references). Both WACV 2027 rounds closed in 2026.
 
-## Direction
+## Direction (set by the authors, 2026-12-31)
 
-When does supervision by many products transfer to unseen ones (Q1), what drives it (Q2), and which source threshold still
-holds (Q3)? Q1 and Q2 are the questions of Gad's draft; Q3 is that of the ICIP draft.
+Model-centric: **UniSSN: One Model, One Threshold for Unseen Industrial Products**.
+
+1. Primary contribution: UniSSN, the base model.
+2. Methodological contribution: product-blind calibration, an extension that leaves the architecture unchanged.
+3. Supporting evidence: Gad's motivation and questions. Q1, when does many-product supervision beat zero-shot detectors; Q2,
+   what drives the transfer; Q3, which source threshold holds.
 
 ## What comes from where
 
 | Part | Source |
 |---|---|
-| Title question, factory-archive motivation, Q1 and Q2 | Gad |
+| Factory-archive motivation, Q1 and Q2 | Gad |
 | Known against new imaging set-up; supervision stated per method; table of roles | Gad |
 | Related work by data access (products seen in training / unseen products) | Gad, shortened |
 | Feature path, RMS scaling, shared adaptor, stop-gradient, max-pooled masks, loss equations, contrast readout | Gad, checked against the code |
 | Factor table (backbone, products, images, readout x losses, grid) | design by Gad; filled from existing runs (`analysis/factors.py`) |
 | Defect-size analysis, limitations | design by Gad; numbers computed from existing scores |
-| Head part of Fig. 2 | after Gad's pipeline figure |
+| Fig. 1a, base model | after Gad's pipeline figure |
 | Threshold analysis, product-blind heads, few-image rule, controls, matched AnomalyCLIP, statistics | ICIP draft |
 
 ## Terms
 
-* **U-SSN**: one SuperSimpleNet head on frozen DINOv3, trained on many products (Gad's meaning). S and B are the ViT sizes.
-* **+ calibration losses**: class balance and variance of normal scores.
-* **+ product-blind heads**: K = 4 heads, each without one fold of products. The ICIP draft called this version "U-SSN".
+* **UniSSN** (Universal SuperSimpleNet): the base model, one SuperSimpleNet head on frozen DINOv3, trained on many products with
+  SuperSimpleNet's loss. UniSSN-S and UniSSN-B are the ViT sizes. Both drafts called it U-SSN; the code package stays `ussn`.
+* **Product-blind calibration**: calibration losses + K = 4 product-blind heads + the threshold rule for zero or few normal images.
+* Table rows: "+ calibration losses" is one head with the losses only; "+ product-blind heads" is the full calibration.
+* In `results/final/`, `abs-*` is UniSSN, `cal-*` adds the losses, `ussn-*` is UniSSN with product-blind calibration.
+
+What the paper does not claim: a new architecture (all parts are known), first use of DINOv3 or of cross-fitting, better ranking through
+the calibration, a guarantee on false alarms, or an advantage on new imaging set-ups. With target images, the shared threshold applies to
+corrected scores and the product must be known.
 
 ## Where the drafts disagreed
 

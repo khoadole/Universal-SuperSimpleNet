@@ -105,3 +105,7 @@ contribution. Rows "SSN head, DINOv3" are therefore ablations of U-SSN, never "t
 starting point is the WideResNet-50 row. DINO features are common in anomaly detection (Dinomaly, AD-DINOv3,
 AnomalyVFM), so the paper claims the adaptation and its matched measurement, not a first use of DINOv3.
 The registered test C1 keeps its registered comparator (same DINOv3 features).
+
+**D17 (2026-12-31) Name and framing.** The authors chose a model-centric paper: UniSSN (base model, one head) as the primary
+contribution, product-blind calibration as the methodological one, and the transfer study as supporting evidence. Older documents say
+U-SSN. No result, limitation or negative finding was removed.

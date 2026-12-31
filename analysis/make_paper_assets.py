@@ -204,21 +204,21 @@ def render():
     rows += [f"{n} & {cells(m, keys)} \\\\" for n, m in ((r"AnomalyCLIP~\cite{zhou2024anomalyclip} (MVTec AD)", T["clip"]),
                                                         (r"AnomalyVFM~\cite{fucka2026anomalyvfm} (synthetic)", T["vfm"]))]
     rows += [block(r"Masks of 92 products, the same 16{,}000 images")]
-    rows += [f"{n} & {cells(post[k], keys)} \\\\" for n, k in (("AnomalyCLIP, retrained", "match-clip"), ("U-SSN-B", "match-abs"),
-                                                              (r"\quad + cal.\ losses, blind heads", "match-ussn"))]
+    rows += [f"{n} & {cells(post[k], keys)} \\\\" for n, k in (("AnomalyCLIP, retrained", "match-clip"), ("UniSSN-B", "match-abs"),
+                                                              (r"\quad + product-blind calibration", "match-ussn"))]
     rows += [block(r"Masks of 92 products, all 113{,}000 images")]
     rows += [f"{n} & {cells(m, keys)} \\\\" for n, m in (
         ("WideResNet-50 features, same head", post["abs-W-tvar"]),
-        ("U-SSN-S", T["abs-S"]), (r"\quad + calibration losses", T["cal-S"]), (r"\quad\quad + product-blind heads", T["ussn-S"]),
-        ("U-SSN-B", T["abs-B"]), (r"\quad + calibration losses", T["cal-B"]), (r"\quad\quad + product-blind heads", T["ussn-B"]))]
+        ("UniSSN-S", T["abs-S"]), (r"\quad + calibration losses", T["cal-S"]), (r"\quad\quad + product-blind heads", T["ussn-S"]),
+        ("UniSSN-B", T["abs-B"]), (r"\quad + calibration losses", T["cal-B"]), (r"\quad\quad + product-blind heads", T["ussn-B"]))]
     write("ranking", rows)
 
     f = lambda m: " & ".join((pct(m["fpr"]), pct(m["recall"]), pct(m["p90"], 0), pct(m["worst"], 0)))   # noqa: E731
     B, C = T["ussn-B"], post["control-B"]
     write("threshold", [f"{n} & {f(m)} \\\\" for n, m in (
         ("training images of seen products", B["seen"]), (r"new images of seen products$^\dagger$", post["ussn-BH-held"]["seen"]),
-        (r"cross-validation over images$^\dagger$", C["blind"]), ("20 held-out products", B["cal"]), ("product-blind heads", B["blind"]))]
-        + [r"\midrule"] + [f"{n} & {f(m)} \\\\" for n, m in (("U-SSN-S, product-blind heads", T["ussn-S"]["blind"]), ("AnomalyVFM, 92 source products", T["vfm"]["blind"]))])
+        (r"cross-validation over images$^\dagger$", C["blind"]), ("20 held-out products", B["cal"]), ("product-blind calibration", B["blind"]))]
+        + [r"\midrule"] + [f"{n} & {f(m)} \\\\" for n, m in (("UniSSN-S, product-blind calibration", T["ussn-S"]["blind"]), ("AnomalyVFM, 92 source products", T["vfm"]["blind"]))])
 
     g = lambda m: " & ".join((pct(m["fpr"]), pct(m["recall"]), pct(m["worst"], 0))) if m else "-- & -- & --"   # noqa: E731
     write("fewshot", [f"{n} & {g(a)} & {g(b)} \\\\" for n, a, b in (
@@ -227,8 +227,8 @@ def render():
         ("target images only", None, B["target5"]))])
 
     rows = []
-    for n, name in (("clip", "AnomalyCLIP"), ("vfm", "AnomalyVFM"), ("abs-W", "WideResNet-50, same head"), ("abs-B", "U-SSN-B"),
-                    ("ussn-B", r"\quad + cal.\ losses, blind heads")):
+    for n, name in (("clip", "AnomalyCLIP"), ("vfm", "AnomalyVFM"), ("abs-W", "WideResNet-50, same head"), ("abs-B", "UniSSN-B"),
+                    ("ussn-B", r"\quad + product-blind calibration")):
         c = []
         for ev in ("tvar", "rtest", "visa", "btad", "mvtec"):
             m = post[f"abs-W-{ev}"] if n == "abs-W" else R[ev][n]

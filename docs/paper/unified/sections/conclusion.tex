@@ -1,8 +1,10 @@
-\section{Conclusion and limitations}
+\section{Conclusion}
 \label{sec:conclusion}
-One light head on frozen self-supervised features, trained once on an archive of labelled defects, transfers to new products as
-long as the imaging set-up stays. To choose its threshold, hold out products, not images. \emph{Limitations:} (i)~a foundation
-model ranks better on new set-ups; (ii)~pixel masks of many products are needed; (iii)~small defects are often missed on $32{\times}32$
-tokens, and square resizing distorts long parts; (iv)~the threshold without target images is too strict and single products can exceed
-the target several times; (v)~only one competitor was retrained on our data, and reference-based methods were not tested. Blind
-calibration of a foundation model trained on several set-ups is the natural next step.
+UniSSN is one light model, trained once on an archive of labelled defects, that inspects new products without reference images as long
+as the imaging set-up stays. Product-blind calibration gives it one threshold from the training products alone. The lesson behind it is
+simple: to choose a threshold for new products, hold out products, not images. \emph{Limitations:} (i)~on new set-ups a foundation model
+ranks better; (ii)~pixel masks of many products are needed; (iii)~small defects are often missed on $32{\times}32$ tokens, and square
+resizing distorts long parts; (iv)~the threshold without target images is too strict, single products can exceed the target several
+times, and 20 held-out products are a fair alternative; (v)~calibration does not improve the ranking; (vi)~only one competitor was
+retrained on our data, and reference-based methods were not tested. Product-blind calibration of a foundation model trained on several
+set-ups is the natural next step.
